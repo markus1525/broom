@@ -1,0 +1,2 @@
+# Keep every file byte for byte, so checksums.txt still matches on Windows
+* -text

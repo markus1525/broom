@@ -1,0 +1,7 @@
+.DS_Store
+# Broom's own settings, app list and history: personal, never upload
+data/
+# Test copies made by prepare.ps1
+/Broom tests/dark/
+/Broom tests/light/
+/Broom tests/build/

@@ -1,0 +1,12 @@
+$t0 = Get-Date; $dir = "$PSScriptRoot\dark"; . "$dir\..\common.ps1"
+Remove-Item "$dir\glide.txt" -ErrorAction Ignore; Open-Copy; Start-Sleep -Milliseconds 2200
+"two quick starts, window minimised"; [void][T]::ShowWindow($hw, 6); Start-Sleep -Milliseconds 400; 1..2 | ForEach-Object { Start-Process "$dir\Broom.exe" }; Start-Sleep -Milliseconds 2500
+"  copies: " + @(Get-Process Broom | Where-Object { $_.Path -eq "$dir\Broom.exe" }).Count + ", still minimised: " + [T]::IsIconic($hw)
+"tip that loses its row"; Use-Tab 'TabMine'; Start-Sleep -Milliseconds 1500; [void][T]::SetForegroundWindow($hw)
+$n = Find-Name 'Zoom Workplace'; if (-not $n -or $n.Current.IsOffscreen) { $all = $root.FindAll($TS::Descendants, (New-Object Windows.Automation.PropertyCondition ($A::ControlTypeProperty, [Windows.Automation.ControlType]::Text))) | Where-Object { -not $_.Current.IsOffscreen -and $_.Current.BoundingRectangle.Top -gt $r.t + 300 }; $n = $all | Select-Object -First 1 }
+$q = $n.Current.BoundingRectangle; "  over: " + $n.Current.Name; [void][T]::SetCursorPos([int]$q.Left + 8, [int]$q.Top + 6); [T]::mouse_event(1, 1, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 1300
+"  windows with the tip: " + [T]::Shown($p.Id).Count; (Find-Id 'Search').GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern).SetValue('qqq'); Start-Sleep -Milliseconds 700; "  after the row is gone: " + [T]::Shown($p.Id).Count
+Push-Button (Find-Id 'SearchClear'); Start-Sleep -Milliseconds 400
+"scroll the Apps list"; for ($k = 0; $k -lt 40; $k++) { [T]::mouse_event(0x800, 0, 0, -14, [IntPtr]::Zero); Start-Sleep -Milliseconds 12 }; Start-Sleep -Milliseconds 700
+$run = @(); foreach ($l in (Get-Content "$dir\glide.txt")) { if ($l -eq 'end') { $d = for ($k = 1; $k -lt $run.Count; $k++) { [double]$run[$k].Split(' ')[0] - [double]$run[$k-1].Split(' ')[0] }; $m = $d | Measure-Object -Average -Maximum; "  frames $($run.Count), average $([Math]::Round($m.Average,1)) ms, longest $([Math]::Round($m.Maximum,1)) ms, from $($run[0].Split(' ')[1]) to $($run[-1].Split(' ')[1])"; $run = @() } else { $run += $l } }
+"alive $(-not $p.HasExited), message: " + (Read-Id 'Status'); $p.Kill(); "took $([int]((Get-Date)-$t0).TotalSeconds) s"
