@@ -6,7 +6,8 @@
 
 <p align="center">
   A small, free laptop care app for Windows 11.<br>
-  It checks your laptop, clears old files and removes apps. It always asks first.
+  It checks your laptop, clears old files and removes apps. It always asks first.<br>
+  <b>Your data stays on your laptop, in your hands.</b>
 </p>
 
 <p align="center">
@@ -19,6 +20,7 @@
   <a href="https://github.com/markus1525/broom/releases/latest"><b>Download</b></a> ·
   <a href="#install">Install</a> ·
   <a href="#features">Features</a> ·
+  <a href="#your-privacy">Privacy</a> ·
   <a href="docs/Guide.md">Full guide</a>
 </p>
 
@@ -37,6 +39,20 @@
 | You wonder about the battery | See how much it still holds compared to new |
 
 You don't need to know much about computers. Broom uses short, plain words and tells you what each step changes before you say yes.
+
+## Your privacy
+
+**Your privacy is in your hands, not mine.** Broom works on your laptop and sends me nothing. I can't see your files, your apps or anything you do in it.
+
+- **No account:** there is nothing to sign up for
+- **No ads and no tracking:** Broom doesn't count or report what you do
+- **No server:** Broom has no place to send your data to
+- **Your notes stay with you:** settings, history and app notes are plain files in the `data` folder next to `Broom.exe`. You can open or delete them at any time
+- **Open source:** anyone can read the [code](Broom/source) and check this
+
+**When is the internet used?** Only for app updates, and only after you press a button. Broom then asks winget, the app installer from Microsoft that comes with Windows. Winget downloads a public list of app versions, and downloads an update if you choose one. If you never use App updates, Broom never asks for the internet.
+
+Other companies' programs follow their own rules. When you remove an app, Broom opens that app's own uninstaller, and some uninstallers go online by themselves.
 
 ## Features
 
@@ -109,14 +125,12 @@ You need Windows 11. There is no setup program, and Broom doesn't need administr
 1. In Broom, turn off **Look once a day** in Settings and **RAM this week** on the Health page. This removes their Windows tasks
 2. Close Broom and delete its folder
 
-## Safe and private
+## Safe to use
 
 - Nothing is ticked for you. You choose what goes
 - Your own files only go to the Recycle Bin, and one of each set of copies always stays
 - Temporary files, caches and crash reports are deleted right away. Press **See files** first if you're not sure
 - It never deletes browser passwords, history or cookies
-- No account, no ads and no tracking. Nothing about your laptop is sent anywhere
-- Only the App updates page uses the internet, through winget, Windows' own app installer
 
 ## Questions
 
