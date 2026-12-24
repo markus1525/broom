@@ -181,7 +181,7 @@ It should work on any brand, and on self-built PCs. This is what was really trie
 
 | | |
 |---|---|
-| Worked on a real device | Version 1.9 on a desktop with Windows 10: every page, the first-start question, updating Broom itself, and turning a startup app off and on after Windows asked for permission. An older version, 1.7, on an HP laptop with Windows 11 |
+| Worked on a real device | Version 1.9 on a desktop with Windows 10: the first-start question, This Device, Account, Power, the pages that find files, updating Broom itself, and turning a startup app off and on after Windows asked for permission. An older version, 1.7, on an HP laptop with Windows 11 |
 | Tested automatically | Every page on Windows Server 2022 and 2025, the server versions of Windows 10 and 11 |
 | Only expected to work | Devices from Dell, Lenovo, Acer, MSI, Samsung and others, AMD and Intel graphics, tablets, and PCs with an ARM processor. Broom knows the names of their tools, but nobody has tried it there yet |
 | Not tried on a real device | Version 1.9 on any laptop or on Windows 11. Really removing, cleaning, updating or ending apps, moving files to the Recycle Bin, choosing No when Windows asks for permission, renaming the device, and the message that an older Broom is still open |

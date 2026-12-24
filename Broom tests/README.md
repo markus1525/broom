@@ -50,4 +50,4 @@ Run on GitHub's own Windows computers (Windows Server 2022 and 2025, the familie
 - **Looked at:** every page in dark and light, bigger text, and the laptop look. The laptop was only pretended, because those computers have no battery
 - **Only tested by name:** the tools of Dell, Lenovo, Acer, MSI, AMD, Intel and the other makers. None of the real apps was installed
 - **Not tested:** a real rename of the device, removing a real app, Windows' own question for an administrator (those computers never show it, so there only the step behind it and a made-up No were tested), the smooth scrolling in `scroll-and-tips` (Windows Server has animations off)
-- **On a real PC:** a desktop with Windows 10. Every page, the first-start question, a full update with `self-update.ps1`, and turning a startup app off and on through Windows' question for an administrator
+- **On a real PC:** a desktop with Windows 10. The first-start question, This Device, Account, Power, the pages that find files, a full update with `self-update.ps1`, and turning a startup app off and on through Windows' question for an administrator
