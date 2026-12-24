@@ -1,12 +1,15 @@
 Name                                                         Id                           Version              Available
 -----------------------------------------------------------------------------------------------------------------------------------
-HP Connection Optimizer                                      HP.ConnectionOptimizer       1.0.0                1.0.1
-Mozilla Firefox                                              Mozilla.Firefox              100.0                101.0
-VLC media player                                             VideoLAN.VLC                 3.0.1                3.0.2
-7-Zip                                                        7zip.7zip                    20.00                21.00
-Notepad++                                                    Notepad++.Notepad++          8.1                  8.2
-GIMP                                                         GIMP.GIMP                    2.10.1               2.10.2
-Audacity                                                     Audacity.Audacity            3.1.0                3.2.0
-Inkscape                                                     Inkscape.Inkscape            1.1                  1.2
-Blender                                                      BlenderFoundation.Blender    4.0.1                4.0.2
-9 upgrades available.
+HP Connection Optimizer                                      HP.ConnectionOptimizer       2.0.21.0             2.0.22
+ArmouryCrate                                                 Asus.ArmouryCrate            6.4.0.0              6.5.7.0
+FanControl                                                   Rem0o.FanControl             237                  241
+NVIDIA App                                                   Nvidia.App                   11.0.1               11.0.5
+Microsoft Teams                                              Microsoft.Teams              26334.1703.5459.7547 26334.1708.5530.6563
+Microsoft Visual C++ v14 Redistributable (x64) - 14.50.35719 Microsoft.VCRedist.2015+.x64 14.50.35719.0        14.52.37029.0
+Microsoft Visual C++ v14 Redistributable (x86) - 14.50.35719 Microsoft.VCRedist.2015+.x86 14.50.35719.0        14.52.37029.0
+PowerToys (Preview) x64                                      Microsoft.PowerToys          0.102.3290.0         0.103.3551
+Rainmeter                                                    Rainmeter.Rainmeter          4.5.28.3936          5.0.1.5402
+Telegram Desktop                                             Telegram.TelegramDesktop     7.5.3                7.5.4
+Windows Terminal                                             Microsoft.WindowsTerminal    1.25.3521.0          1.25.3551.0
+Zoom Workplace                                               Zoom.Zoom.EXE                7.2.5 (51704)        7.3.0 (55624)
+12 upgrades available.

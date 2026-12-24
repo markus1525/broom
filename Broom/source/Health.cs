@@ -39,11 +39,12 @@ public class Snapshot
 
 public class OneProcess { public int Pid; public string Path = ""; public long Memory; public double Cpu; }
 
-// Task: only starts through the Task Scheduler. Switches: where Windows keeps its on and off, "" for a place only an administrator can change.
+// Task: only starts through the Task Scheduler. Switches: where Windows keeps its on and off, "All:" in front of a place for everyone on this device, which only an administrator can change.
 public class StartupApp
 {
     public string Name; public bool On, Task; public string Path = "", Lock = ""; public ImageSource Icon; public List<string> Switches = new List<string>(); public string Company = ""; public Maker Made = new Maker();
-    public bool CanSwitch { get { return Lock == "" && !Task && Switches.Count > 0 && !Switches.Contains(""); } }
+    public bool CanSwitch { get { return Lock == "" && !Task && Switches.Count > 0; } }
+    public bool ForAll { get { return Switches.Any(s => s.StartsWith("All:")); } }
 }
 
 public static class Probe
@@ -74,19 +75,24 @@ public static class Probe
     static string[] Identify(string path, string process, int pid)
     {
         if (pid == Process.GetCurrentProcess().Id) return new[] { "Broom", "This app" };
-        if (path == "") return Has(process, "^(bd|vsserv|updatesrv|productagent)") ? new[] { "Bitdefender", "Protects the laptop" } : new[] { "Windows and drivers", "Needed" };
+        if (path == "") return Has(process, "^(bd|vsserv|updatesrv|productagent)") ? new[] { "Bitdefender", "Protects the device" } : Catalog.Antivirus(process) ? new[] { process, "Protects the device" } : new[] { "Windows and drivers", "Needed" };
         string[] known;
         if (identity.TryGetValue(path, out known)) return known;
         string desc = "", company = "";
-        try { var v = FileVersionInfo.GetVersionInfo(path); desc = (v.FileDescription ?? "").Trim(); company = v.CompanyName ?? ""; } catch { }
+        try { var v = FileVersionInfo.GetVersionInfo(path); desc = Catalog.Named(v.FileDescription); company = v.CompanyName ?? ""; } catch { }
         if (desc == "") desc = process;
         string win = Environment.GetFolderPath(Environment.SpecialFolder.Windows) + "\\";
-        string[] r;
+        string[] r; string brand;
         if (desc == "Broom") r = new[] { "Broom", "This app" };
         else if (Has(path, @"\\Microsoft\.YourPhone_|CrossDevice")) r = new[] { "Phone Link", "" };
-        else if (Has(path + company, "bitdefender")) r = new[] { "Bitdefender", "Protects the laptop" };
+        else if (Has(path + company, "bitdefender")) r = new[] { "Bitdefender", "Protects the device" };
+        else if (Catalog.Antivirus(company)) r = new[] { desc, "Protects the device" };
         else if (path.StartsWith(win, StringComparison.OrdinalIgnoreCase) || Has(path, @"\\Windows Defender\\|\\WindowsApps\\MicrosoftWindows\.")) r = new[] { "Windows and drivers", "Needed" };
         else if (Has(path, @"\\HP\\|\\HP Inc\\|AD2F1837") || Has(company, @"^HP\b|Hewlett")) r = new[] { "HP tools", "Needed" };
+        else if (Has(company, "^NVIDIA") || Has(path, @"\\NVIDIA Corporation\\|\\NVIDIACorp\.")) r = new[] { "NVIDIA tools", "Needed" };
+        else if (Has(company, @"^AMD\b|^Advanced Micro") || Has(path, @"\\AMD\\|AdvancedMicroDevices")) r = new[] { "AMD tools", "Needed" };
+        else if (Catalog.MakesPcs(brand = Catalog.Brand(Catalog.NoUser(path) + " | " + company)) && brand != "HP") r = new[] { brand + " tools", "Needed" };
+        else if (Catalog.Cooling(Catalog.NoUser(path) + " | " + company + " | " + desc)) r = new[] { "Cooling tools", "Needed" };
         else if (Has(company, "intel|realtek|^DTS|synaptics")) r = new[] { "Windows and drivers", "Needed" };
         else if (Has(path, "msedgewebview2")) r = new[] { "Web parts of apps", "Shared" };
         else if (Has(path, @"\\Rainmeter\\|TranslucentTB")) r = new[] { desc, "Desktop look" };
@@ -104,7 +110,8 @@ public static class Probe
     }
 
     // Stops every part of one app. The parts are looked up again right now, because a number from an old list may belong to something else by now.
-    // Anything with a lock is never touched. Returns how many parts are still running, or -1 when it has opened a window meanwhile.
+    // Anything with a lock is never touched. A part that runs as administrator needs the user's yes in Windows.
+    // Returns how many parts are still running, -1 when it has opened a window meanwhile, or -2 when the answer was no.
     public static int End(string name, bool windowsToo)
     {
         var parts = new List<Process>(); int left = 0;
@@ -114,10 +121,18 @@ public static class Probe
             if (mine) parts.Add(p); else p.Dispose();
         }
         var open = AppWindows.Visible(); if (!windowsToo && parts.Any(p => open.ContainsKey(p.Id))) { foreach (var p in parts) p.Dispose(); return -1; }
-        foreach (var p in parts) try { p.Kill(); } catch { }
+        var closed = new List<int>(); foreach (var p in parts) try { p.Kill(); } catch (System.ComponentModel.Win32Exception e) { if (e.NativeErrorCode == 5) closed.Add(p.Id); } catch { }
+        if (closed.Count > 0)
+        {
+            int answer = Admin.Stop(closed, true); if (answer == Admin.No) { foreach (var p in parts) p.Dispose(); return -2; }
+            for (int i = 0; i < 12 && closed.Any(Alive); i++) System.Threading.Thread.Sleep(250);
+            left = closed.Count(Alive); foreach (var p in parts.Where(x => closed.Contains(x.Id)).ToList()) { parts.Remove(p); p.Dispose(); }
+        }
         foreach (var p in parts) using (p) try { if (!p.WaitForExit(3000)) left++; } catch { left++; }
         return left;
     }
+
+    public static bool Alive(int pid) { try { using (var p = Process.GetProcessById(pid)) return !p.HasExited; } catch (ArgumentException) { return false; } catch { return true; } }
 
     // Only the two numbers for Home, without looking at any app.
     public static void Ram(out double used, out double total) { var m = new MemStatus(); GlobalMemoryStatusEx(m); total = m.total / 1073741824.0; used = (m.total - m.avail) / 1073741824.0; }
@@ -204,7 +219,7 @@ public static class Probe
         return "";
     }
 
-    // How often Windows noted that the laptop's own limits slowed the processor. -1 when the log can't be read.
+    // How often Windows noted that the device's own limits slowed the processor. -1 when the log can't be read.
     public static int Slowdowns()
     {
         try
@@ -222,13 +237,14 @@ public static class Probe
     const string Approved = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\";
 
 #if TEST
-    static bool TestOn = true;
+    static bool TestOn = true, TestAll = true;
 #endif
     public static List<StartupApp> Startup(List<AppItem> store)
     {
         var list = new List<StartupApp>();
 #if TEST
         list.Add(new StartupApp { Name = "Broom test entry", On = TestOn, Switches = new List<string> { "Test" } });
+        list.Add(new StartupApp { Name = "Broom test for everyone", On = TestAll, Switches = new List<string> { "All:Test" } });
 #endif
         // Each place is read on its own, so one that can't be read doesn't hide the others.
         Try(() => ReadRun(list, RegistryHive.CurrentUser, RegistryView.Default, "Run"));
@@ -248,21 +264,44 @@ public static class Probe
         });
         foreach (var a in list)
         {
-            string why = Catalog.LockReason(a.Name, a.Path, string.Join(" ", a.Switches));
-            if (new[] { "Protects the laptop", "Made for this laptop", "Sound, screen or driver" }.Contains(why)) a.Lock = why;
+            string why = Catalog.LockReason(a.Name, Catalog.NoUser(a.Path), string.Join(" ", a.Switches));
+            if (new[] { "Protects the device", "Made for this device", "Runs the cooling", "Sound, screen or driver" }.Contains(why)) a.Lock = why;
         }
         return list.OrderByDescending(a => a.On).ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
-    // The same switch as in Windows' own startup settings. It only changes this user's own switches.
-    public static bool Switch(StartupApp a, bool on)
+    // The same switch as in Windows' own startup settings. A place for everyone on this device goes first, because Windows asks for that one: after a no, nothing changes.
+    // Gives "" when it worked, or what to tell.
+    public static string Switch(StartupApp a, bool on)
     {
-        if (!a.CanSwitch) return false;
+        const string not = "Windows didn't allow it. Change it in Settings, under Apps and Startup.";
+        if (!a.CanSwitch) return not;
+        foreach (string s in a.Switches.Where(x => x.StartsWith("All:")))
+        {
+            if (s.IndexOf('"') >= 0 || s.EndsWith("\\")) return not; // could be read as another command
+            int answer = Admin.Broom("--startup " + (on ? "on" : "off") + " \"" + s.Substring(4) + "\"");
+            if (answer != 0) return answer == Admin.No ? "Permission was not given, so " + a.Name + " didn't change." : not;
+        }
 #if TEST
-        if (a.Switches[0] != "Test") return false; TestOn = on; return true; // the test copy never changes a real startup app
+        if (a.Switches[0] == "Test") TestOn = on; else if (a.Switches[0] == "All:Test") TestAll = on; else return not; return ""; // the test copy never changes a real startup app
 #else
-        try { foreach (string s in a.Switches) Switch(Registry.CurrentUser, s, on); return true; } catch { return false; }
+        try { foreach (string s in a.Switches.Where(x => !x.StartsWith("All:"))) Switch(Registry.CurrentUser, s, on); return ""; } catch { return not; }
 #endif
+    }
+
+    // Runs in the copy of Broom that was given permission. Only for something that really starts with Windows, for everyone.
+    public static bool SwitchForAll(string place, bool on)
+    {
+        string[] p = place.Split(new[] { '|' }, 2); if (p.Length != 2 || p[1] == "") return false;
+        try
+        {
+            if (p[0] == "StartupFolder") { if (p[1] != Path.GetFileName(p[1]) || !File.Exists(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonStartup), p[1]))) return false; }
+            else if (p[0] != "Run" && p[0] != "Run32") return false;
+            else using (var b = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, p[0] == "Run" ? RegistryView.Registry64 : RegistryView.Registry32)) using (var k = b.OpenSubKey(Run)) if (k == null || k.GetValue(p[1]) == null) return false;
+            using (var b = RegistryKey.OpenBaseKey(RegistryHive.LocalMachine, RegistryView.Registry64)) Switch(b, place, on);
+            return true;
+        }
+        catch { return false; }
     }
 
     public static void Switch(RegistryKey root, string place, bool on)
@@ -357,7 +396,7 @@ public static class Probe
                 string cmd = Environment.ExpandEnvironmentVariables((k.GetValue(name) ?? "").ToString());
                 if (cmd.Trim() == "") continue;
                 string file, args; bool known = Catalog.Split(cmd, out file, out args);
-                Add(list, NameOf(cmd, name), IsOn(hive, approved, name), known ? file : "", null, hive == RegistryHive.CurrentUser ? approved + "|" + name : "");
+                Add(list, NameOf(cmd, name), IsOn(hive, approved, name), known ? Catalog.Runs(file, args) : "", null, (hive == RegistryHive.CurrentUser ? "" : "All:") + approved + "|" + name);
             }
         }
     }
@@ -368,7 +407,7 @@ public static class Probe
         if (dir == "" || !Directory.Exists(dir)) return;
         foreach (string f in Directory.GetFiles(dir))
             if (!f.EndsWith("desktop.ini", StringComparison.OrdinalIgnoreCase))
-                Add(list, Path.GetFileNameWithoutExtension(f), IsOn(hive, "StartupFolder", Path.GetFileName(f)), f, null, hive == RegistryHive.CurrentUser ? "StartupFolder|" + Path.GetFileName(f) : "");
+                Add(list, Path.GetFileNameWithoutExtension(f), IsOn(hive, "StartupFolder", Path.GetFileName(f)), f, null, (hive == RegistryHive.CurrentUser ? "" : "All:") + "StartupFolder|" + Path.GetFileName(f));
     }
 
     static string NameOf(string command, string fallback)
@@ -381,15 +420,17 @@ public static class Probe
     static string TaskFileName(string file, string fallback)
     {
         string d = FileName(file, fallback);
+        if (Catalog.IsHost(file)) return d;
         if (d.Contains(" ")) return d;
-        try { string p = (FileVersionInfo.GetVersionInfo(file).ProductName ?? "").Trim(); if (p != "") d = p; } catch { }
+        try { string p = Catalog.Named(FileVersionInfo.GetVersionInfo(file).ProductName); if (p != "") d = p; } catch { }
         return Regex.Replace(d, "(?<=[a-z])(?=[A-Z][a-z])|(?<=[A-Z])(?=[A-Z][a-z])", d.StartsWith("HP") ? " " : "");
     }
 
     // The name a program gives itself, for example "Microsoft OneDrive".
     static string FileName(string file, string fallback)
     {
-        try { string d = (FileVersionInfo.GetVersionInfo(file).FileDescription ?? "").Trim(); if (d != "") return d; } catch { }
+        if (Catalog.IsHost(file)) return fallback; // "Windows host process" says nothing about what starts
+        try { string d = Catalog.Named(FileVersionInfo.GetVersionInfo(file).FileDescription); if (d != "") return d; } catch { }
         return fallback;
     }
 
@@ -405,7 +446,7 @@ public static class AppWindows
     [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr h, uint cmd);
     [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h, int index);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int pid);
-    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
+    [DllImport("user32.dll", SetLastError = true)] static extern bool PostMessage(IntPtr h, uint msg, IntPtr w, IntPtr l);
     [DllImport("dwmapi.dll")] static extern int DwmGetWindowAttribute(IntPtr h, int attr, out int v, int size);
 
     // Ordinary app windows only: visible, with a title, not a tool window and not hidden by Windows.
@@ -424,10 +465,11 @@ public static class AppWindows
         return found;
     }
 
-    public static int AskToClose(IEnumerable<int> pids)
+    // "closed" gets the parts that run as administrator, where Windows doesn't let Broom ask.
+    public static int AskToClose(IEnumerable<int> pids, List<int> closed)
     {
         int sent = 0; var all = Visible();
-        foreach (int pid in pids) if (all.ContainsKey(pid)) foreach (IntPtr h in all[pid]) if (PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero)) sent++;
+        foreach (int pid in pids) if (all.ContainsKey(pid)) foreach (IntPtr h in all[pid]) if (PostMessage(h, 0x10, IntPtr.Zero, IntPtr.Zero)) sent++; else if (Marshal.GetLastWin32Error() == 5 && !closed.Contains(pid)) closed.Add(pid);
         return sent;
     }
 }
@@ -488,11 +530,11 @@ public partial class HealthView
                 if (top.Count == 0) cpuApps.Children.Add(Soft("Nothing is working hard"));
             }
             string mode = Probe.PowerMode();
-            cpuMode.Text = (mode == "" ? "Power mode: see Settings" : "Power mode: " + mode) + (SystemParameters.PowerLineStatus == PowerLineStatus.Online ? " (charging or plugged in)" : " (on battery)");
+            cpuMode.Text = (mode == "" ? "Power mode: see Settings" : "Power mode: " + mode) + (ThisPc.Desktop ? "" : SystemParameters.PowerLineStatus == PowerLineStatus.Online ? " (charging or plugged in)" : " (on battery)");
             // Keep the list still while someone is pointing at it or using it with the keyboard.
             if (rows || ramApps.Children.Count == 0 || (++tick % 5 == 0 && !ramApps.IsMouseOver && !ramApps.IsKeyboardFocusWithin)) ShowApps(s);
         }
-        catch (Exception e) { say("Broom couldn't check the laptop just now. Windows said: " + e.Message); }
+        catch (Exception e) { say("Broom couldn't check the device just now. Windows said: " + e.Message); }
         finally { busy = false; }
     }
 
@@ -506,7 +548,8 @@ public partial class HealthView
         int slow = await Task.Run(() => Probe.Slowdowns());
         long bin = await Task.Run(() => Probe.RecycleBinBytes());
         var bat = await Task.Run(() => Battery.Read());
-        if (bat == null) { batText.Text = "Not available"; batHint.Text = "Windows gave no battery details."; batBar.Value = 0; }
+        if (ThisPc.Desktop) Get<Border>("BatCard").Visibility = Visibility.Collapsed; // no battery, so nothing to say
+        else if (bat == null) { batText.Text = "Not available"; batHint.Text = "Windows gave no battery details."; batBar.Value = 0; }
         else
         {
             double health = Math.Min(100, 100 * bat.Full / bat.Design);
@@ -518,7 +561,7 @@ public partial class HealthView
         }
         heatText.Text = slow == 0 ? "No slowdowns in 14 days" : slow < 0 ? "Windows' log couldn't be read." : "Slowed down in " + slow + (slow == 1 ? " hour" : " hours") + " of the last 14 days";
         heatTips.Text = slow > 0
-            ? "Use a hard, flat surface and HP's own charger. If it goes on, run HP Support Assistant."
+            ? (ThisPc.Desktop ? "" : "Use a hard, flat surface. ") + ThisPc.HeatTip()
             : "Windows doesn't show fan speed or temperature here";
         ShowMonths();
         var c = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory));
@@ -559,21 +602,21 @@ public partial class HealthView
             var b = new Button { Content = a.On ? "Turn off" : "Turn on", Style = (Style)win.FindResource("Small"), MinWidth = 92 }; AutomationProperties.SetName(b, b.Content + " " + a.Name + " at startup");
             b.Click += delegate { AskSwitch(a); }; right = b;
         }
-        string who = a.Made.Level == Trust.NotChecked && a.Company == "" ? "" : a.Made.Text(a.Company), why = a.CanSwitch ? "" : a.Lock != "" ? a.Lock : a.Task ? "Change it in the app itself" : "Change it in Settings";
+        string who = a.Made.Level == Trust.NotChecked && a.Company == "" ? "" : a.Made.Text(a.Company), why = a.CanSwitch ? "" : a.Lock != "" ? a.Lock : "Change it in the app itself";
         return new Border { Style = (Style)win.FindResource("Card"), Margin = new Thickness(0, 0, 0, 8), Padding = new Thickness(14, 5, 14, 5), Child = Row(a.Icon, a.Name, "", right, string.Join("  ·  ", new[] { who, why }.Where(x => x != "").ToArray()), a.Made.Level == Trust.Closer) };
     }
 
     void AskSwitch(StartupApp a)
     {
         bool on = !a.On; string extra = on ? "" : a.Name.Contains("OneDrive") ? " Your files don't sync until you open it." : a.Name == "Rainmeter" || a.Name == "TranslucentTB" || a.Name.StartsWith("Lively") ? " It's part of how the desktop looks, so that stays off until you open it." : "";
-        ask((on ? "Start " : "Stop starting ") + a.Name + " with Windows?", on ? "It opens when you sign in. Starting can take a little longer." : "It no longer opens when you sign in." + extra + " It stays installed, and you can turn it on again here.",
+        ask((on ? "Start " : "Stop starting ") + a.Name + " with Windows?", (on ? "It opens when you sign in. Starting can take a little longer." : "It no longer opens when you sign in." + extra + " It stays installed, and you can turn it on again here.") + (a.ForAll ? "\n\nIt starts for everyone on this device, so Windows asks for your permission." : ""),
             on ? "Turn on" : "Turn off", delegate { Turn(a, on, true); });
     }
 
-    void Turn(StartupApp a, bool on, bool undo)
+    async void Turn(StartupApp a, bool on, bool undo)
     {
         string done = a.Name + (on ? " starts with Windows from now on." : " no longer starts with Windows.");
-        if (!Probe.Switch(a, on)) say("Windows didn't allow it. Change it in Settings, under Apps and Startup."); else if (undo) Offer.Make(done, "Undo", delegate { Turn(a, !on, false); }); else say(done);
+        string bad = await Task.Run(() => Probe.Switch(a, on)); if (bad != "") say(bad); else if (undo) Offer.Make(done, "Undo", delegate { Turn(a, !on, false); }); else say(done);
         Starting();
     }
 
@@ -613,14 +656,14 @@ public partial class HealthView
 
     public void Confirm(AppUse a, Action after)
     {
-        ask("Close " + a.Name + "?", "The same as clicking its X. It can still ask you to save. If you're in a call or a class, you will leave it.", "Close it", delegate { CloseApp(a, after); });
+        ask("Close " + a.Name + "?", "The same as clicking its X. It can still ask you to save. If it runs as administrator, Windows asks for your permission first.\n\nIf you're in a call or a class, you will leave it.", "Close it", delegate { CloseApp(a, after); });
     }
 
     // For an app without a window, or one that is stuck. There is nothing to ask politely, so Broom says what can be lost.
     public void AskEnd(AppUse a, bool stuck, Action after)
     {
         ask("End " + a.Name + "?", (stuck ? "It isn't responding, so Broom stops it right away. Unsaved work in it is lost." : "It runs in the background and has no window to close, so Broom stops it right away. What it's doing now is cut off, and anything unsaved is lost.")
-            + "\n\nIt stays installed. It may start again by itself, or when you open it.", "End it", delegate { EndApp(a, stuck, after); });
+            + "\n\nIt stays installed. It may start again by itself, or when you open it. If it runs as administrator, Windows asks for your permission first.", "End it", delegate { EndApp(a, stuck, after); });
     }
 
     async void EndApp(AppUse a, bool stuck, Action after)
@@ -628,7 +671,7 @@ public partial class HealthView
         try
         {
             say("Ending " + a.Name + "…"); int left = await Task.Run(() => Probe.End(a.Name, stuck));
-            say(left < 0 ? a.Name + " has a window open now, so Broom left it alone. Choose Close." : left > 0 ? "Windows didn't let Broom end all of " + a.Name + "." : a.Name + " has ended.");
+            say(left == -2 ? "Permission was not given, so part of " + a.Name + " still runs." : left < 0 ? a.Name + " has a window open now, so Broom left it alone. Choose Close." : left > 0 ? "Windows didn't let Broom end all of " + a.Name + "." : a.Name + " has ended.");
             while (busy) await Task.Delay(50);
             Update(true); if (left == 0) after();
         }
@@ -643,7 +686,9 @@ public partial class HealthView
     async Task CloseNow(AppUse a)
     {
         say("Asking " + a.Name + " to close…");
-        if (AppWindows.AskToClose(a.Pids) == 0) { say(a.Name + " had no open window to close."); Update(true); return; }
+        var closed = new List<int>(); int sent = AppWindows.AskToClose(a.Pids, closed);
+        if (closed.Count > 0) { if (await Task.Run(() => Admin.Stop(closed, false)) == Admin.No) { say("Permission was not given, so " + a.Name + " is still open."); Update(true); return; } }
+        else if (sent == 0) { say(a.Name + " had no open window to close."); Update(true); return; }
         bool open = true;
         for (int i = 0; i < 20 && open; i++)
         {
@@ -658,7 +703,7 @@ public partial class HealthView
         Update(true);
     }
 
-    static bool Alive(int pid) { try { using (var p = Process.GetProcessById(pid)) return !p.HasExited; } catch (ArgumentException) { return false; } catch { return true; } }
+    static bool Alive(int pid) { return Probe.Alive(pid); }
 
     void Level(ProgressBar b, double value, double high) { b.Value = value; b.SetResourceReference(Control.ForegroundProperty, Colours.BarOf(value >= 95 ? 2 : value >= high ? 1 : 0)); }
 

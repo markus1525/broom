@@ -23,7 +23,7 @@ public static class Updates
 #if TEST
         string made = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "winget.txt"); if (File.Exists(made)) return Read(File.ReadAllText(made));
 #endif
-        if (!File.Exists(Program)) throw new Exception("winget isn't on this laptop. It comes with App Installer in the Microsoft Store.");
+        if (!File.Exists(Program)) throw new Exception("winget isn't on this device. It comes with App Installer in the Microsoft Store.");
         using (var p = Process.Start(new ProcessStartInfo(Program, "upgrade --source winget --disable-interactivity") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, StandardOutputEncoding = Encoding.UTF8 }))
         {
             var text = p.StandardOutput.ReadToEndAsync();
@@ -48,7 +48,10 @@ public static class Updates
                 var u = new AppUpdate { Name = part(0), Id = part(1), Now = part(2), New = part(3) };
                 if (u.Name == "" || u.New == "" || !Regex.IsMatch(u.Id, @"^[\w.+\-]+$") || l.Any(x => x.Id == u.Id)) continue; // a name that was cut off ends in "…"
                 string why = Catalog.LockReason(u.Name, "", u.Id);
-                if (why == "Made for this laptop") u.Lock = "HP Support Assistant takes care of this one"; else if (why == "Sound, screen or driver") u.Lock = "A driver. Leave it to HP Support Assistant";
+                string brand = Catalog.Brand(u.Name + " | " + u.Id);
+                if (why == "Made for this device") u.Lock = (Catalog.Helper(brand) == "" ? brand + "'s own app" : Catalog.Helper(brand)) + " takes care of this one";
+                else if (why == "Runs the cooling") u.Lock = "It runs the cooling. Update it in the app itself";
+                else if (why == "Sound, screen or driver") u.Lock = brand == "NVIDIA" ? "Leave it to the NVIDIA app" : brand == "AMD" ? "Leave it to AMD Software" : "A driver. Leave it to " + ThisPc.Helper();
                 l.Add(u);
             }
         }
@@ -70,7 +73,7 @@ public partial class PagesView
 {
     List<AppUpdate> updates; string updatesAt = "", updatesBad = "", installing = ""; bool asking;
 
-    int Newer { get { return updates == null ? 0 : updates.Count(u => u.Lock == ""); } } // without the ones HP takes care of
+    int Newer { get { return updates == null ? 0 : updates.Count(u => u.Lock == ""); } } // without the ones their own maker takes care of
 
     void UpdatesPage()
     {
@@ -89,7 +92,7 @@ public partial class PagesView
             sp.Children.Add(new TextBlock { Text = u.Name, FontWeight = FontWeights.SemiBold, FontSize = 14, TextWrapping = TextWrapping.Wrap }); var note = Note(u.Now + "  →  " + u.New + (u.Lock == "" ? "" : "\n" + u.Lock)); note.Margin = new Thickness(0, 2, 0, 0); sp.Children.Add(note);
             d.Children.Add(sp); box.Children.Add(new Border { Style = (Style)win.FindResource("Card"), Child = d });
         }
-        var foot = Note("Some apps aren't in winget's list, such as Bitdefender. They update by themselves or in the Microsoft Store."); foot.Margin = new Thickness(0, 8, 12, 8); box.Children.Add(foot);
+        var foot = Note("Some apps aren't in winget's list, such as some antivirus apps. They update by themselves or in the Microsoft Store."); foot.Margin = new Thickness(0, 8, 12, 8); box.Children.Add(foot);
     }
 
     void Again() { if (shown == "Updates") { var pane = Get<ScrollViewer>("More"); double at = pane.VerticalOffset; Show("Updates"); pane.UpdateLayout(); pane.ScrollToVerticalOffset(at); } }
@@ -113,7 +116,7 @@ public partial class PagesView
             installing = u.Id; Again(); bool ok = false; string bad = ""; var began = DateTime.Now;
             try { ok = await Task.Run(() => Updates.Install(u)); } catch (Exception e) { bad = " Windows said: " + e.Message; }
             installing = ""; if (ok) { updates.Remove(u); home.UpdatesFound(Newer); } Again();
-            string text = ok ? u.Name + " is updated." : u.Name + " wasn't updated. Close it and try again, or update it in the app itself." + bad; say(text); Finished(ok ? "The update is done" : "The update didn't finish", text, began);
+            string text = ok ? u.Name + " is updated." : u.Name + " wasn't updated. If you chose No when Windows asked for permission, nothing changed. Otherwise close the app and try again, or update it in the app itself." + bad; say(text); Finished(ok ? "The update is done" : "The update didn't finish", text, began);
         });
     }
 }

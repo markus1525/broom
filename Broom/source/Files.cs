@@ -79,6 +79,10 @@ public static class Personal
         return path.StartsWith(home + "\\", StringComparison.OrdinalIgnoreCase) ? path.Substring(home.Length + 1) : path;
     }
 
+    // How many folders Windows kept closed during the last look, so the page can say that something is missing.
+    public static int Closed;
+    public static string ClosedNote { get { return Closed == 0 ? "" : Closed == 1 ? " Windows doesn't let Broom open 1 folder, so it isn't included." : " Windows doesn't let Broom open " + Closed + " folders, so they aren't included."; } }
+
     // Every file "want" says yes to. "tell" is called for each folder, so the user can stop it there.
     static List<FileInfo> Walk(List<string> roots, Func<FileInfo, bool> want, Action<double> tell, double upTo)
     {
@@ -99,7 +103,7 @@ public static class Personal
                         else if (!Hidden(f) && ((int)f.Attributes & Cloud) == 0 && want(f)) found.Add(f);
                     }
                 }
-                catch (IOException) { } catch (UnauthorizedAccessException) { } // a folder Windows keeps closed
+                catch (IOException) { } catch (UnauthorizedAccessException) { Closed++; }
             }
             at++;
         }
@@ -163,7 +167,7 @@ public static class Personal
                 }
             return true;
         }
-        catch (IOException) { return false; } catch (UnauthorizedAccessException) { return false; }
+        catch (IOException) { return false; } catch (UnauthorizedAccessException) { Closed++; return false; }
     }
 
     public const string Installers = "Installers over a week old", Zips = "Zip files that are already unpacked", Old = "Not changed for 3 months", Rest = "Everything else";
@@ -357,7 +361,7 @@ public static class Personal
                 if (Hollow(sub, found, tell)) mine.Add(sub); else hollow = false;
             }
         }
-        catch (IOException) { hollow = false; } catch (UnauthorizedAccessException) { hollow = false; }
+        catch (IOException) { hollow = false; } catch (UnauthorizedAccessException) { hollow = false; Closed++; }
         if (!hollow) found.AddRange(mine.Where(x => (DateTime.UtcNow - Newest(x)).TotalDays >= 7)); // a new one may be about to be used
         return hollow;
     }

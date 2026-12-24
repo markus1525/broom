@@ -1,7 +1,7 @@
 ﻿$t0 = Get-Date; $dir = "$PSScriptRoot\dark"; . "$dir\..\common.ps1"
 Open-Copy; Start-Sleep -Milliseconds 2200
 Push-Button (Find-Name 'App updates'); Push-Button (Find-Name 'Check for app updates'); Push-Button (Find-Id 'SheetYes'); "while checking: " + [bool](Find-Name 'This can take a minute')
-Use-Tab 'TabHealth'; Push-Button (Find-Id 'SheetYes'); Start-Sleep -Milliseconds 1500; "hint off: " + (Read-Id 'WeekHint')
+Use-Tab 'TabHealth'; Start-Sleep -Milliseconds 1500; "hint off: " + (Read-Id 'WeekHint')
 $sw = Find-Id 'WeekSwitch'; $sw.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle(); Start-Sleep -Milliseconds 500; Save-View 'n-ask'; "switch before yes: " + $sw.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState; Push-Button (Find-Id 'SheetYes'); Start-Sleep -Milliseconds 2500
 "after yes: " + (Read-Id 'Status') + ' / ' + (Read-Id 'WeekHint'); $k = Get-ScheduledTask -TaskName 'Broom test RAM notes'; "task: $($k.State), every $($k.Triggers[0].Repetition.Interval), $($k.Actions[0].Arguments), next $((Get-ScheduledTaskInfo $k).NextRunTime)"
 $n = "$dir\data\ram.txt"; $l = @(Get-Content $n); $old = (Get-Date).AddMinutes(-40).ToString('s'); $l[-1] = $old + $l[-1].Substring(19); $l = @((Get-Date).AddDays(-9).ToString('s') + "`tOld app|999|C:\x.exe") + $l; [IO.File]::WriteAllLines($n, [string[]]$l)
@@ -9,5 +9,5 @@ Start-ScheduledTask -TaskName 'Broom test RAM notes'; Start-Sleep -Seconds 4; "a
 $sw = Find-Id 'WeekSwitch'; $sw.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle(); Start-Sleep -Milliseconds 400; Push-Button (Find-Id 'SheetYes'); Start-Sleep -Milliseconds 1200; "off: " + (Read-Id 'Status') + ", task there: " + [bool](Get-ScheduledTask -TaskName 'Broom test RAM notes' -ErrorAction SilentlyContinue)
 Use-Tab 'TabHome'; Push-Button (Find-Name 'App updates'); for ($i = 0; $i -lt 60 -and -not (Find-Name 'Check for app updates').Current.IsEnabled; $i++) { Start-Sleep -Milliseconds 500 }; Start-Sleep -Milliseconds 300; Save-View 'n-up'
 "real winget: " + ((Find-Id 'MoreRows'), $root)[0].Current.Name + (($root.FindAll($TS::Descendants, (New-Object Windows.Automation.PropertyCondition ($A::ControlTypeProperty, [Windows.Automation.ControlType]::Text))) | ForEach-Object { $_.Current.Name } | Where-Object { $_ -match 'newer version|Checked at|didn''t finish|→' }) -join ' | ')
-Push-Button (Find-Name 'Update VLC media player'); Push-Button (Find-Id 'SheetYes'); for ($i = 0; $i -lt 40 -and (Read-Id 'Status') -notmatch 'updated'; $i++) { Start-Sleep -Milliseconds 500 }; "test update (only winget show): " + (Read-Id 'Status')
+Push-Button (Find-Name 'Update Telegram Desktop'); Push-Button (Find-Id 'SheetYes'); for ($i = 0; $i -lt 40 -and (Read-Id 'Status') -notmatch 'updated'; $i++) { Start-Sleep -Milliseconds 500 }; "test update (only winget show): " + (Read-Id 'Status')
 "alive $(-not $p.HasExited)"; $p.Kill(); "took $([int]((Get-Date)-$t0).TotalSeconds) s"

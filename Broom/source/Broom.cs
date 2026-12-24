@@ -29,7 +29,7 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Broom")]
 [assembly: AssemblyCompany("Markus")]
 [assembly: AssemblyCopyright("Developed by Markus with love")]
-[assembly: AssemblyVersion("1.7.0.0")]
+[assembly: AssemblyVersion("1.9.0.0")]
 
 public class AppItem : INotifyPropertyChanged
 {
@@ -95,16 +95,87 @@ public static class Catalog
         "Microsoft.Whiteboard", "Microsoft.MicrosoftJournal", "Microsoft.MicrosoftStickyNotes", "Microsoft.BingWeather",
         "Microsoft.BingNews", "Microsoft.Todos", "Microsoft.GetHelp", "MicrosoftCorporationII.QuickAssist",
         "Microsoft.WindowsSoundRecorder", "Microsoft.MicrosoftOfficeHub", "Microsoft.XboxGamingOverlay", "Microsoft.YourPhone",
-        "Microsoft.OutlookForWindows", "MSTeams", "Microsoft.ZuneMusic", "Microsoft.CommandPalette", "Clipchamp.Clipchamp" };
+        "Microsoft.OutlookForWindows", "MSTeams", "Microsoft.ZuneMusic", "Microsoft.CommandPalette", "Clipchamp.Clipchamp",
+        // Windows 10: Skype, Solitaire, Paint 3D, Print 3D, 3D Viewer, Mixed Reality Portal, Mobile Plans, OneNote for Windows 10, Xbox Console Companion, Tips, Films & TV
+        "Microsoft.SkypeApp", "Microsoft.MicrosoftSolitaireCollection", "Microsoft.MSPaint", "Microsoft.Print3D", "Microsoft.Microsoft3DViewer", "Microsoft.MixedReality.Portal",
+        "Microsoft.OneConnect", "Microsoft.Office.OneNote", "Microsoft.XboxApp", "Microsoft.Getstarted", "Microsoft.ZuneVideo" };
 
     static bool Has(string text, string pattern) { return Regex.IsMatch(text ?? "", pattern, RegexOptions.IgnoreCase); }
+
+    // The companies that make PCs, each with its own help tools: the words in the names of those tools, how the device names its maker, and the app that brings the updates.
+    // "B9ECED6F" and "E046963F" are the names ASUS and Lenovo use in the Microsoft Store. A word such as "Pegasus" must not count, and neither must "MSI" alone, the name of Windows' own setup files.
+    // SVLoadSense, by Savitech, is a part of the sound on ASUS main boards.
+    class Company { public string Name, Tools, Maker, Helper; }
+    static readonly Company[] PcMakers = {
+        new Company { Name = "HP", Tools = @"\bHP\b|\bHP |HP Inc|Hewlett|AD2F1837", Maker = @"^HP\b|Hewlett", Helper = "HP Support Assistant" },
+        new Company { Name = "ASUS", Tools = @"\b(My)?ASUS|Armou?ry ?Crate|\bROG Live|\bAura (Service|Sync|Creator|Wallpaper)\b|GameSDK Service|\bSVLoadSense\b|\\LightingService\\|B9ECED6F", Maker = @"^ASUS", Helper = "Armoury Crate or MyASUS" },
+        new Company { Name = "Dell", Tools = @"\bDell\b|\bDellInc\b|\bAlienware\b", Maker = @"^Dell\b|^Alienware", Helper = "Dell SupportAssist" },
+        new Company { Name = "Lenovo", Tools = @"\bLenovo|E046963F|\bThinkPad\b|\bThinkVantage\b", Maker = @"^Lenovo", Helper = "Lenovo Vantage" },
+        new Company { Name = "Acer", Tools = @"\bAcer\b|\bAcerIncorporated\b|\bPredatorSense\b|\bNitroSense\b", Maker = @"^Acer\b|^Gateway\b|^Packard Bell", Helper = "Acer Care Center" },
+        new Company { Name = "MSI", Tools = @"Micro-?Star|\bMSI (Center|Dragon|Companion|True Color|Mystic|SDK|Driver|NBFoundation|Live Update|Gaming|Super Charger|Command)|\| MSI( \||$)|\bDragon Center\b|\\Program Files[^\\]*\\MSI\\", Maker = @"^MSI\b|^Micro-?Star", Helper = "MSI Center" },
+        new Company { Name = "Gigabyte", Tools = @"\bGIGABYTE\b|\bGIGA-BYTE\b|\bAORUS\b", Maker = @"^Gigabyte|^GIGA-BYTE|^AORUS", Helper = "Gigabyte Control Center" },
+        new Company { Name = "ASRock", Tools = @"\bASRock", Maker = @"^ASRock", Helper = "" },
+        new Company { Name = "Samsung", Tools = @"\bSamsung (Settings|Update|Device Care|Security|Recovery|System|Magician|Control|Account Plugin)|SAMSUNGELECTRONICSCO.*(Settings|Update|DeviceCare|Security|Recovery)", Maker = @"^Samsung", Helper = "Samsung Update" },
+        new Company { Name = "Razer", Tools = @"\bRazer (Synapse|Central|Chroma|Game Manager)", Maker = @"^Razer", Helper = "Razer Synapse" },
+        new Company { Name = "Huawei", Tools = @"\bHuawei PC ?Manager|\bHwPCManager|\\Huawei\\PCManager", Maker = @"^Huawei", Helper = "Huawei PC Manager" },
+        new Company { Name = "Honor", Tools = @"\bHONOR (PC ?Manager|Workstation)|\\HONOR\\PCManager", Maker = @"^Honor", Helper = "Honor PC Manager" },
+        new Company { Name = "LG", Tools = @"\bLG (Control Center|Update|Smart Assistant|Power Manager|Gram|Glance|Security Guard|OSD)\b|\bLG ?Electronics", Maker = @"^LG\b", Helper = "" },
+        new Company { Name = "Dynabook", Tools = @"\bdynabook\b|\bToshiba\b", Maker = @"^dynabook|^Toshiba", Helper = "" },
+        new Company { Name = "Fujitsu", Tools = @"\bFujitsu\b", Maker = @"^Fujitsu", Helper = "" },
+        new Company { Name = "VAIO", Tools = @"\bVAIO\b", Maker = @"^VAIO|^Sony", Helper = "" } };
+
+    // Whose own tools these are: a maker of PCs, or of graphics cards. Empty for anything else.
+    public static string Brand(string all)
+    {
+        if (Has(all, FanApps)) return ""; // made by MSI, but for every graphics card
+        var c = PcMakers.FirstOrDefault(x => Has(all, x.Tools)); if (c != null) return c.Name;
+        return Has(all, @"\bNVIDIA") ? "NVIDIA" : Has(all, @"\bAMD\b|\bAdvanced Micro Devices\b|\bRadeon\b|AdvancedMicroDevices") ? "AMD" : Has(all, @"\bIntel\b|\bAppUp\.") ? "Intel" : "";
+    }
+
+    public static bool MakesPcs(string brand) { return PcMakers.Any(x => x.Name == brand); }
+    public static string MakerOf(string windowsSays) { var c = PcMakers.FirstOrDefault(x => Has((windowsSays ?? "").Trim(), x.Maker)); return c == null ? "" : c.Name; }
+    public static string Helper(string brand) { var c = PcMakers.FirstOrDefault(x => x.Name == brand); return c == null ? "" : c.Helper; }
+
+    // Apps that run the fans or the pump. PawnIO is the driver FanControl reads the sensors with.
+    const string FanApps = @"\bAfterburner\b|\bRivaTuner\b";
+    public static bool Cooling(string all) { return Has(all, FanApps + @"|\bCorsair\b|\biCUE|\bFan ?Control\b|Remi Mercier|\bPawnIO|\bNZXT\b|\bArgus Monitor\b|\bSpeedFan\b|\bL-Connect\b|\bMasterPlus\b|\bMasterCTRL\b"); }
+
+    // The well-known virus scanners.
+    public static bool Antivirus(string all) { return Has(all, @"bitdefender|\bKaspersky|\bMcAfee|\bNorton\b|\bSymantec\b|\bAvast\b|\bAVG\b|\bAvira\b|\bESET\b|\bMalwarebytes\b|\bSophos\b|\bTrend Micro\b|\bF-Secure\b|\bWebroot\b|\bPanda (Security|Dome)\b"); }
+
+    // A path without the name of the Windows account, because an account can be called "Asus" or "HP" too.
+    public static string NoUser(string path) { return Regex.Replace(path ?? "", @"^""?[a-z]:\\Users\\[^\\]+", "", RegexOptions.IgnoreCase); }
+
+    // A name or company from a program file. Some makers forget to fill it in, which leaves "TODO: <File description>".
+    public static string Named(string text) { string t = (text ?? "").Trim(); return Has(t, @"(?-i)^TODO:|^<.*>$") ? "" : t; }
+
+    // Windows' own tools that only run something else. A file with the same name outside the Windows folder doesn't count.
+    public static bool IsHost(string file)
+    {
+        return Has(file, @"^(.*\\)?(rundll32|cmd|wscript|cscript|powershell|mshta|conhost)(\.exe)?$")
+            && (file.IndexOf('\\') < 0 || Leftovers.Inside(file, Environment.GetFolderPath(Environment.SpecialFolder.Windows)));
+    }
+
+    // The file that really runs: the script or library such a tool was given. Empty when that isn't clear.
+    public static string Runs(string file, string args)
+    {
+        if (!IsHost(file)) return file;
+        var full = Regex.Match(args ?? "", @"[a-z]:\\[^""]+?\.(cmd|bat|dll|vbs|js|exe|ps1|cpl)\b", RegexOptions.IgnoreCase);
+        if (full.Success) return File.Exists(full.Value) ? full.Value : "";
+        var bare = Regex.Match(args ?? "", @"^\s*""?([\w .\-]+\.dll)""?\s*,", RegexOptions.IgnoreCase);
+        if (bare.Success)
+            foreach (var place in new[] { Environment.SpecialFolder.System, Environment.SpecialFolder.SystemX86 })
+            { string f = Path.Combine(Environment.GetFolderPath(place), bare.Groups[1].Value); if (File.Exists(f)) return f; }
+        return "";
+    }
 
     public static string LockReason(string name, string publisher, string package)
     {
         string all = name + " | " + publisher + " | " + package;
-        if (Has(all, @"bitdefender|defender|windows security")) return "Protects the laptop";
-        if (Has(all, @"\bHP\b|\bHP |HP Inc|Hewlett|AD2F1837")) return "Made for this laptop";
-        if (Has(all, @"\bintel\b|AppUp\.|realtek|\bDTS|synaptics|\belan\b|wacom|goodix|driver|chipset|firmware|nvidia|\bAMD\b|dolby")) return "Sound, screen or driver";
+        if (Antivirus(all) || Has(all, @"defender|windows security")) return "Protects the device";
+        string brand = Brand(all); if (MakesPcs(brand)) return "Made for this device";
+        if (Cooling(all)) return "Runs the cooling";
+        if (Has(all, @"\bintel\b|AppUp\.|realtek|\bDTS|synaptics|\belan\b|wacom|goodix|driver|chipset|firmware|nvidia|\bAMD\b|\bRadeon\b|dolby")) return "Sound, screen or driver";
         if (Has(name, @"^(google )?chrome\b|google drive|^zoom\b|^canva\b|^claude\b|onedrive|microsoft (office|365)")) return "Used every day";
         if (Has(name, @"\.NET|visual c\+\+|webview|runtime|redistributable")) return "Other apps need it";
         bool ms = Has(publisher, @"^microsoft") || Has(package, @"^(microsoft|windows|MSTeams)");
@@ -270,7 +341,7 @@ public static class Catalog
 public static class Leftovers
 {
     static readonly string[] Shared = {
-        "microsoft", "windows", "google", "hp", "intel", "common files", "packages", "temp", "programs", "bitdefender", "zoom", "claude",
+        "microsoft", "windows", "google", "hp", "dell", "dell inc", "alienware", "lenovo", "acer", "acer incorporated", "msi", "micro-star", "gigabyte", "aorus", "asrock", "samsung", "razer", "huawei", "honor", "lg", "lg electronics", "toshiba", "dynabook", "fujitsu", "vaio", "sony", "amd", "ati", "ati technologies", "realtek", "nzxt", "asus", "asustekcomputer.inc", "nvidia", "nvidia corporation", "corsair", "intel", "common files", "packages", "temp", "programs", "bitdefender", "zoom", "claude",
         "canva", "adobe", "apps", "app", "application", "bin", "data", "cache", "system", "users", "public", "drivers", "fonts", "program files",
         "package cache", "microsoft office", "onedrive", "setup", "installer", "update", "updater", "local", "roaming", "default" };
 
@@ -467,6 +538,7 @@ public class Broom
         more = new[] { "Pc", "Notices", "Account", "Settings", "About", "Updates" }.Select(x => Get<RadioButton>("Tab" + x)).ToArray();
         foreach (var tab in new[] { tabHome, tabStorage, tabMine, tabStart, tabHealth, tabHistory }.Concat(more)) tab.Checked += delegate { View(); };
         foreach (var b in sort.Children.OfType<RadioButton>()) { var choice = b; b.Checked += delegate { SortBy((string)choice.Tag); }; }
+        win.Activated += delegate { if (Get<ScrollViewer>("More").IsVisible && sheet.Visibility != Visibility.Visible) pages.Renamed(); }; // back from Windows' settings
         useTimer.Tick += delegate { Use(); if (tabHome.IsChecked == true && win.WindowState != WindowState.Minimized) home.Now(); };
         win.Loaded += delegate { useTimer.Start(); };
         Get<Button>("OpenBin").Click += delegate { string e = Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "shell:RecycleBinFolder"); if (e != "") status.Text = e; };
@@ -507,7 +579,7 @@ public class Broom
         };
         win.PreviewMouseDown += delegate(object o, MouseButtonEventArgs e) { if (e.ChangedButton == MouseButton.XButton1 && sheet.Visibility != Visibility.Visible && Back()) e.Handled = true; };
         sheet.IsVisibleChanged += delegate { if (sheet.Visibility != Visibility.Visible) GiveBack(); }; calm.Tick += delegate { calm.Stop(); Stand(false); }; AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
-        Offer.Make = SayWith; Get<Button>("Act").Click += delegate { var go = act; Say(""); if (go != null) go(); };
+        Offer.Make = SayWith; pages.Renew = Renew; win.Closing += delegate(object o, System.ComponentModel.CancelEventArgs e) { if (swapping) e.Cancel = true; }; Get<Button>("Act").Click += delegate { var go = act; Say(""); if (go != null) go(); };
         Bigger.Set(win, Prefs.Get("bigger", "off") == "on"); RestoreSize(); SortBy(order);
         win.Closing += delegate { SaveSize(); };
         win.SourceInitialized += delegate { TitleBar(); Hide(true); };
@@ -525,12 +597,39 @@ public class Broom
         if (win.IsActive || Prefs.Get("tell", "on") != "on") return;
         Notices.Pop(head, body, delegate { if (win.WindowState == WindowState.Minimized) win.WindowState = WindowState.Normal; win.Activate(); if (sheet.Visibility != Visibility.Visible) Get<RadioButton>("Tab" + page).IsChecked = true; }, null);
     }
+
+    // Broom itself gets newer. Nothing else can be started meanwhile, because the panel is in front.
+    bool swapping;
+    async void Renew(Release r)
+    {
+        if (home.Occupied) { Say("Broom is still busy. Try again when it's done."); return; }
+        bool stop = false; string bad = null;
+        Open("Updating to Broom " + r.Name, "Broom downloads it from GitHub and checks that nothing is damaged.", "", "Stop", null, delegate { stop = true; no.IsEnabled = false; }); Progress(0, "Downloading");
+        Action<double> show = x => win.Dispatcher.BeginInvoke(new Action(delegate { if (!swapping && !stop) Progress(x, "Downloading"); }));
+        try
+        {
+            await Task.Run(() => SelfUpdate.Get(r, show, () => stop)); swapping = true; no.Visibility = Visibility.Collapsed; text.Text = "The new version opens now, and this window closes. That can take a minute."; Progress(-1, "Opening Broom " + r.Name + "…");
+            await Task.Run(() => SelfUpdate.Swap()); swapping = false; win.Close(); return;
+        }
+        catch (OperationCanceledException) { } catch (Exception e) { bad = e.Message; }
+        swapping = false; no.IsEnabled = true; Action hide = delegate { sheet.Visibility = Visibility.Collapsed; main.IsEnabled = true; Here.Focus(); };
+        if (bad == null) { hide(); Say("Stopped. Nothing was installed."); return; }
+        Open("Broom wasn't updated", bad, "Open the page", "Close", delegate { hide(); try { Process.Start(new ProcessStartInfo(SelfUpdate.Page) { UseShellExecute = true }); } catch { Say("Windows didn't open the page. It's " + SelfUpdate.Page); } }, hide); yes.Style = (Style)win.FindResource("Primary");
+    }
+
+    // After the start: an update that just ended, or one that is waiting.
+    async void After(int old)
+    {
+        if (old == 0) { await Task.Run(() => SelfUpdate.Clean()); pages.CheckDaily(); return; }
+        SelfUpdate.Ready(old); await Task.Run(() => SelfUpdate.Finish(old)); Say("Broom is now version " + SelfUpdate.Name + ". Your settings and history are still here.");
+    }
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
 
     // A new window is white until its first picture is ready, so Windows keeps it out of sight until then.
     void Hide(bool on) { int v = on ? 1 : 0; IntPtr h = new WindowInteropHelper(win).Handle; if (h != IntPtr.Zero) DwmSetWindowAttribute(h, 13, ref v, 4); }
 
-    void TitleBar()
+    void TitleBar() { TitleBar(win); }
+    public static void TitleBar(Window win)
     {
         IntPtr h = new WindowInteropHelper(win).Handle; if (h == IntPtr.Zero) return;
         int dark = Colours.Light ? 0 : 1, back = Colours.Light ? 0xF7EBE8 : 0x33120A; // blue, green, red
@@ -590,8 +689,8 @@ public class Broom
         foreach (var a in store) { var b = old.FirstOrDefault(x => x.Package == a.Package); if (b != null && a.SizeKb == 0) a.SizeKb = b.SizeKb; }
         store = Reuse(store);
         all = desktop.Concat(store).ToList(); Show();
-        if (tabHealth.IsChecked == true && healthTold) health.Start();
-        if (tabStart.IsChecked == true && startTold) health.Starting();
+        if (tabHealth.IsChecked == true) health.Start();
+        if (tabStart.IsChecked == true) health.Starting();
         var now = all; var made = await Task.Run(() => Makers.Known(now));
         if (mine != loads) return;
         if (!checking) { foreach (var x in made) x.Key.SetMaker(x.Value); ShowMakers(); Show(); }
@@ -653,14 +752,7 @@ public class Broom
             && p.Location == f.Location && p.Publisher == f.Publisher && p.Kind == f.Kind && p.IconPath == f.IconPath && (f.SizeKb == 0 || p.SizeKb == f.SizeKb)) ?? f).ToList();
     }
 
-    RadioButton at, before; // the page on screen, and the one it was opened from
-
-    // "Not now": back to where the user was. Not to a page that would ask the same kind of question again.
-    void Return()
-    {
-        var to = before == null || before == tabHealth && !healthTold || before == tabStart && !startTold ? tabHome : before;
-        sheet.Visibility = Visibility.Collapsed; main.IsEnabled = true; to.IsChecked = true; to.Focus();
-    }
+    RadioButton at; // the page on screen
 
     // Esc, Alt+Left and the back button of a mouse.
     bool Back() { return tabHome.IsChecked == true && home.Back() || tabStorage.IsChecked == true && home.BackFiles() || more.Contains(Here) && pages.Back(); }
@@ -686,7 +778,7 @@ public class Broom
 
     void View()
     {
-        if (Here != at) { before = at; at = Here; calm.Stop(); Stand(false); Get<Button>("Act").Visibility = Visibility.Collapsed; act = null; }
+        if (Here != at) { at = Here; calm.Stop(); Stand(false); Get<Button>("Act").Visibility = Visibility.Collapsed; act = null; }
         bool m = tabHome.IsChecked == true, h = tabHealth.IsChecked == true, c = tabStorage.IsChecked == true, s = tabStart.IsChecked == true, r = tabHistory.IsChecked == true, apps = Listing; string other = more.Contains(Here) ? Here.Name.Substring(3) : "";
         foreach (var x in new Dictionary<string, bool> { { "Home", m && !home.Checking }, { "Check", m && home.Checking }, { "Storage", c }, { "Startup", s }, { "Health", h }, { "History", r }, { "More", other != "" } })
         {
@@ -696,7 +788,7 @@ public class Broom
         list.Visibility = apps ? Visibility.Visible : Visibility.Collapsed;
         Get<Border>("SearchBox").Visibility = sort.Visibility = Get<DockPanel>("MakerBar").Visibility = apps ? Visibility.Visible : Visibility.Collapsed;
         Get<DockPanel>("PageHead").Visibility = Get<Button>("Refresh").Visibility = m || c || other == "About" ? Visibility.Collapsed : Visibility.Visible; if (other != "" || r) Get<Button>("Refresh").Visibility = Visibility.Collapsed; // Home has its own heading and Scan button
-        Get<TextBlock>("HeadTitle").Text = apps ? "Apps" : s ? "Startup" : h ? "Health" : r ? "History" : other == "Pc" ? "This PC" : other == "Updates" ? "App updates" : other;
+        Get<TextBlock>("HeadTitle").Text = apps ? "Apps" : s ? "Startup" : h ? "Health" : r ? "History" : other == "Pc" ? "This Device" : other == "Updates" ? "App updates" : other;
         Get<TextBlock>("HeadNote").Text = s ? "Turn off what you don't need right after starting" : ""; Get<TextBlock>("HeadNote").Visibility = s ? Visibility.Visible : Visibility.Collapsed;
         if (apps) { resort = true; Use(); }
         Get<Button>("OpenBin").Visibility = r ? Visibility.Visible : Visibility.Collapsed;
@@ -704,30 +796,9 @@ public class Broom
         status.Text = LockNote;
         if (apps) Loading(loading, loadLine); else Get<ProgressBar>("TaskBar").Visibility = Visibility.Collapsed;
         home.Bar(c); if (c) home.OpenStorage(); if (m) { home.Now(); home.States(); }
-        health.Stop(); if (h) CheckHealth(); if (s) CheckStart();
+        health.Stop(); if (h) health.Start(); if (s) health.Starting();
         if (r) ShowHistory(); if (other != "") pages.Show(other); pages.Bell();
         Show();
-    }
-
-    // The Health page keeps checking while it's open, so it says so first. Once each time Broom runs.
-    bool healthTold;
-    void CheckHealth()
-    {
-        if (healthTold) { health.Start(); return; }
-        Open("Check the laptop's health?", "Broom looks at RAM, processor, battery, heat and storage while this page is open.\n\nIt only looks. Nothing is changed.", "Start checking", "Not now",
-            delegate { healthTold = true; sheet.Visibility = Visibility.Collapsed; main.IsEnabled = true; tabHealth.Focus(); health.Start(); },
-            Return);
-        yes.Style = (Style)win.FindResource("Primary");
-    }
-
-    bool startTold;
-    void CheckStart()
-    {
-        if (startTold) { health.Starting(); return; }
-        Open("Look at what starts with Windows?", "Broom reads Windows' list of apps that open by themselves, and checks which company made each one.\n\nIt only looks. Nothing is changed until you turn an app off or on.", "Show them", "Not now",
-            delegate { startTold = true; sheet.Visibility = Visibility.Collapsed; main.IsEnabled = true; tabStart.Focus(); health.Starting(); },
-            Return);
-        yes.Style = (Style)win.FindResource("Primary");
     }
 
     // ---- who made the apps
@@ -735,7 +806,7 @@ public class Broom
     void AskMakers()
     {
         if (checking) { status.Text = "Broom is still checking the companies."; return; }
-        Open("Check who made your apps?", "Broom checks the digital signature of each app, which proves who made it:\n\n•  Confirmed: the company is proven\n•  Unknown: no proof. Common for small free apps\n•  Suspicious: something doesn't add up\n\nIt only looks, and nothing leaves the laptop. It isn't a virus scan. Bitdefender does that.", "Check them", "Cancel",
+        Open("Check who made your apps?", "Broom checks the digital signature of each app, which proves who made it:\n\n•  Confirmed: the company is proven\n•  Unknown: no proof. Common for small free apps\n•  Suspicious: something doesn't add up\n\nIt only looks, and nothing leaves the device. It isn't a virus scan. Your antivirus does that.", "Check them", "Cancel",
             delegate { sheet.Visibility = Visibility.Collapsed; main.IsEnabled = true; tabMine.Focus(); Guard(CheckMakers); }, delegate { sheet.Visibility = Visibility.Collapsed; main.IsEnabled = true; tabMine.Focus(); });
         yes.Style = (Style)win.FindResource("Primary");
     }
@@ -872,11 +943,13 @@ public class Broom
     static string Risk(AppItem a)
     {
         if (a.PackageName == "Microsoft.WindowsStore") return "Without the Store you can't install or update Store apps, and it's hard to get back.";
+        string brand = Catalog.Brand(a.Name + " | " + a.Publisher + " | " + a.PackageName);
         switch (a.Why)
         {
-            case "Protects the laptop": return "It protects the laptop from viruses and unsafe websites. Without it, the laptop is less safe until other protection is on.";
-            case "Made for this laptop": return "HP made it for this laptop. Special keys, updates or HP's help tools may stop working.";
-            case "Sound, screen or driver": return "Sound, touch, the screen or another part of the laptop may stop working properly.";
+            case "Protects the device": return "It protects the device from viruses and unsafe websites. Without it, the device is less safe until other protection is on.";
+            case "Made for this device": return brand + " made it for its own PCs and parts. " + (brand == "HP" ? "Special keys, updates or HP's help tools may stop working." : "Lights, sound, fan modes, special keys or updates may stop working.");
+            case "Runs the cooling": return "It helps run the fans, the cooling pump or the lights. Without it, the device can get hotter or louder.";
+            case "Sound, screen or driver": return brand == "NVIDIA" || a.Name.IndexOf("Radeon", StringComparison.OrdinalIgnoreCase) >= 0 || a.Name.StartsWith("AMD Software") ? "It belongs to the " + brand + " graphics. Games, the screen, recording or driver updates may stop working properly." : "Sound, touch, the screen or another part of the device may stop working properly.";
             case "Other apps need it": return "Other apps use it to run, so some of them may stop opening.";
             case "Used every day": return "It's one of the apps used every day here. You would have to install and set it up again to get it back.";
         }
@@ -939,7 +1012,7 @@ public class Broom
     async Task Watch(AppItem a, ProcessTree tree)
     {
         int mine = ++watches, quiet = 0;
-        Open("Waiting for " + a.Name + "'s uninstaller", "Finish the steps in its window. Broom notices by itself when the app is gone.\n\nIf you changed your mind, close that window and choose Stop waiting.",
+        Open("Waiting for " + a.Name + "'s uninstaller", "Finish the steps in its window. If Windows asks for your permission, the app can only be removed after a Yes.\n\nBroom notices by itself when it's gone.\n\nIf you changed your mind, close that window and choose Stop waiting.",
             "", "Stop waiting", null, delegate { Close(a.Name + " is still installed."); });
         Progress(-1, "Its own window shows how far it is.");
         while (await Task.Run(() => Catalog.StillInstalled(a)))
@@ -950,7 +1023,7 @@ public class Broom
             if (quiet == 8) // about 4 seconds without any part of the uninstaller running
             {
                 title.Text = a.Name + " is still installed"; Get<StackPanel>("SheetProgress").Visibility = Visibility.Collapsed;
-                text.Text = "Its uninstaller seems to have closed before it finished. If one of its windows is still open, finish the steps there and Broom will notice.\n\nIf it's broken, Broom can remove the app by hand instead.";
+                text.Text = "Its uninstaller closed before it finished, or it didn't get permission from Windows. If one of its windows is still open, finish the steps there and Broom will notice.\n\nIf it's broken, Broom can remove the app by hand instead.";
                 no.Content = "Back to the list";
                 if (!a.Locked) { yes.Content = "Remove by hand"; yes.IsEnabled = true; yes.Visibility = Visibility.Visible; onYes = delegate { ByHand(a, "Its own uninstaller didn't finish."); }; }
                 else text.Text = text.Text.Substring(0, text.Text.IndexOf("\n\n"));
@@ -1046,10 +1119,10 @@ public class Broom
             var tell = new Progress<double>(p => Progress(p, "Moving to the Recycle Bin…")) as IProgress<double>;
             ok += (await global::Bin.Move(items.Except(keys).ToList(), new WindowInteropHelper(win).Handle, (f, gone) => History.Leftover(a, f, gone), x => tell.Report(x))).Count;
         }
-        Close(a.Name + " was removed. " + ok + " of " + items.Count + (items.Count == 1 ? " leftover" : " leftovers") + " cleared." + (ok < items.Count ? " The rest couldn't be removed, so it's still there." : ""));
+        Close(a.Name + " was removed. " + ok + " of " + items.Count + (items.Count == 1 ? " leftover" : " leftovers") + " cleared." + (ok < items.Count ? (keys.Count > 0 && RegistryLeft.Refused ? " Permission was not given for the rest, so it's still there." : " The rest is still there. It's in use, or Windows had no permission to remove it.") : ""));
     }
 
-    // "--report file" writes what Broom would do for every app. It changes nothing.
+    // "--report file" writes what Broom would do for every app. It changes nothing. Before the yes of the first start it refuses, unless "--agreed" follows: whoever types that gives the permission for this one report.
     static void Report(string file)
     {
         var o = new StringBuilder(); var desk = Catalog.Desktop();
@@ -1080,10 +1153,10 @@ public class Broom
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out int id);
 
     // Only one Broom window at a time. A second start brings the open one to the front.
-    static System.Threading.Mutex only;
+    static System.Threading.Mutex only; static string Only { get { return @"Local\Broom " + Assembly.GetExecutingAssembly().Location.ToLowerInvariant().Replace('\\', '/'); } }
     static bool Already()
     {
-        bool first; only = new System.Threading.Mutex(true, @"Local\Broom " + Assembly.GetExecutingAssembly().Location.ToLowerInvariant().Replace('\\', '/'), out first);
+        bool first; only = new System.Threading.Mutex(true, Only, out first);
         for (int i = 0; !first && i < 25; i++) // the other one may still be opening its window, or closing
         {
             if (Front()) return true;
@@ -1107,16 +1180,44 @@ public class Broom
         return false;
     }
 
+    // A Broom from another folder, such as an older version. The guard above only knows copies of the same file. Gives its version, or null when there is none.
+    public static string Other()
+    {
+        int me = Process.GetCurrentProcess().Id; IntPtr h = IntPtr.Zero;
+        while ((h = FindWindowEx(IntPtr.Zero, h, null, "Broom")) != IntPtr.Zero)
+            try
+            {
+                int id; GetWindowThreadProcessId(h, out id); if (id == me || !IsWindowVisible(h)) continue;
+                using (var p = Process.GetProcessById(id))
+                {
+                    if (!p.ProcessName.StartsWith("Broom", StringComparison.OrdinalIgnoreCase)) continue; // a folder can be called Broom too
+                    try { var v = p.MainModule.FileVersionInfo; return "Broom " + v.FileMajorPart + "." + v.FileMinorPart + (v.FileBuildPart > 0 ? "." + v.FileBuildPart : ""); } catch { return "Another Broom"; }
+                }
+            }
+            catch { }
+        return null;
+    }
+
     [STAThread]
     static void Main(string[] args)
     {
-        if (args.Length == 2 && args[0] == "--report") { Report(args[1]); return; }
+        // Nothing is read or changed without permission, also not from a command line or a task of Windows.
+        bool report = args.Length > 1 && args[0] == "--report", once = report && args.Length == 3 && args[2] == "--agreed";
+        if (!Welcome.Agreed && !once && (report || args.Length > 0 && new[] { "--remove-keys", "--startup", "--check", "--note" }.Contains(args[0])))
+        {
+            if (report) File.WriteAllText(args[1], "Broom has read nothing, because it needs your permission first. Open Broom and agree, or add --agreed after the file name.", Encoding.UTF8);
+            Environment.ExitCode = 5; return; // 5 is Windows' number for "access denied"
+        }
+        if (report) { Report(args[1]); return; }
         if (args.Length > 0 && args[0] == "--remove-keys") { Environment.ExitCode = RegistryLeft.RemoveWithPermission(args.Skip(1)); return; }
+        if (args.Length == 3 && args[0] == "--startup") { Environment.ExitCode = Probe.SwitchForAll(args[2], args[1] == "on") ? 0 : 1; return; }
         if (args.Length == 1 && args[0] == "--check") { try { Notices.Daily(); } catch { } return; } // tried again tomorrow
         if (args.Length == 1 && args[0] == "--note") { try { RamLog.Note(); } catch { } return; }
-        if (Already()) return;
+        int old = 0; if (args.Length == 2 && args[0] == "--updated" && int.TryParse(args[1], out old) && old > 0) { bool mine; only = new System.Threading.Mutex(false, Only, out mine); } // the old version still waits, to see if this one opens
+        else if (Already()) return;
         string first = args.Length == 2 && args[0] == "--open" && new[] { "Storage", "Mine", "Start", "Notices" }.Contains(args[1]) ? args[1] : "Home";
-        var app = new Application(); var broom = new Broom(first);
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; if (!Welcome.Agreed && !Welcome.Ask() || old == 0 && Other() != null && !Welcome.Closed()) return;
+        app.ShutdownMode = ShutdownMode.OnLastWindowClose; var broom = new Broom(first); bool shown = false; broom.win.ContentRendered += delegate { if (!shown) { shown = true; broom.After(old); } };
         app.DispatcherUnhandledException += delegate(object o, DispatcherUnhandledExceptionEventArgs e) { e.Handled = true; broom.Trouble(e.Exception.Message); };
         app.Run(broom.win);
     }

@@ -13,10 +13,10 @@ function Test-On([string]$id) { (Find-Id $id).GetCurrentPattern([Windows.Automat
 $old = [Windows.Forms.Cursor]::Position
 try {
     Open-Copy; Start-Sleep -Milliseconds 2500
-    Use-Tab 'TabStorage'; Use-Tab 'TabStart'; Test-That 'Startup asks first' ([bool](Find-Id 'SheetYes')); Push-Button (Find-Id 'SheetNo'); Test-That 'Not now: back on Storage' (Test-Tab 'TabStorage')
-    Use-Tab 'TabHealth'; Push-Button (Find-Id 'SheetNo'); Test-That 'Not now on Health: back on Storage' (Test-Tab 'TabStorage')
-    # Startup, then straight to Health without an answer possible: the notice blocks the tabs, so come from Home
-    Use-Tab 'TabHome'; Use-Tab 'TabHealth'; Push-Button (Find-Id 'SheetNo'); Test-That 'Not now from Home: back on Home' (Test-Tab 'TabHome')
+    Use-Tab 'TabStorage'; Use-Tab 'TabStart'; Test-That 'Startup opens without a second question' (-not (Find-Id 'SheetYes'))
+    Use-Tab 'TabHealth'; Test-That 'Health opens without a second question' (-not (Find-Id 'SheetYes'))
+
+
 
     Use-Tab 'TabStorage'; $look = Find-Name 'Look: Big files'; $look.SetFocus(); Push-Button $look; Test-That 'notice opened' ([bool](Find-Id 'SheetNo')); Push-Button (Find-Id 'SheetNo'); Start-Sleep -Milliseconds 200
     Test-That "Cancel gives the keyboard back to the button (now: $($A::FocusedElement.Current.Name))" ($A::FocusedElement.Current.Name -eq 'Look: Big files')
@@ -28,7 +28,7 @@ try {
         Use-Tab 'TabStorage'; Click-At (Find-Name 'Old and forgotten files'); $q = Read-Id 'SheetTitle'; Test-That "click on a Storage row opens its notice ($q)" ($q -eq 'Look through Downloads?')
         $n = Find-Id 'SheetNo'; if ($n) { Push-Button $n }
         Use-Tab 'TabSettings'; Push-Button (Find-Name 'About Broom' | ForEach-Object { $root.FindFirst($TS::Descendants, (New-Object Windows.Automation.AndCondition ((New-Object Windows.Automation.PropertyCondition ($A::NameProperty, 'About Broom')), (New-Object Windows.Automation.PropertyCondition ($A::ControlTypeProperty, [Windows.Automation.ControlType]::Button)))) ) })
-        Test-That "About opened" ([bool](Find-Name 'Broom 1.7')); Save-View 'v-about'
+        Test-That "About opened" ([bool](Find-Name 'Broom 1.9')); Save-View 'v-about'
         if (Test-Front) { [Windows.Forms.SendKeys]::SendWait('%{LEFT}'); Start-Sleep -Milliseconds 400; Test-That 'Alt+Left goes back to Settings' (Test-Tab 'TabSettings') } else { 'not in front: Alt+Left not tested' }
     } else { 'not in front: clicks not tested' }
 

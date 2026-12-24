@@ -1,5 +1,5 @@
 // Who made each app. Windows apps can carry a digital signature: a seal from a company whose name was checked by a third party.
-// Broom reads that seal on this laptop only. It never goes online for it, so nothing leaves the laptop.
+// Broom reads that seal on this device only. It never goes online for it, so nothing leaves the device.
 // A confirmed name says who made an app, not that the app is good. A missing one is common for small free apps.
 using System;
 using System.Collections.Generic;
@@ -38,7 +38,7 @@ public static class Makers
     [DllImport("msi.dll", CharSet = CharSet.Unicode)] static extern int MsiGetProductInfo(string product, string property, StringBuilder value, ref int length);
     [DllImport("shlwapi.dll", CharSet = CharSet.Unicode)] static extern int SHLoadIndirectString(string source, StringBuilder value, int length, IntPtr reserved);
 
-    // Windows' own answer about a file's signature. 0 means it is valid. Uses only what is already on the laptop.
+    // Windows' own answer about a file's signature. 0 means it is valid. Uses only what is already on the device.
     public static int Verify(string file)
     {
         var generic = new Guid("00AAC56B-CD44-11d0-8CC2-00C04FC295EE");
@@ -94,8 +94,22 @@ public static class Makers
     // Names that fake apps like to borrow.
     static readonly string[] Famous = { "microsoft", "google", "apple", "adobe", "intel", "hp", "hewlett", "zoom", "canva", "bitdefender", "anthropic", "openai", "mozilla", "nvidia", "amd", "realtek", "oracle", "spotify", "brave", "whatsapp", "meta", "discord", "valve" };
     static string First(string name) { return Regex.Match(name.ToLowerInvariant(), @"[\p{L}\p{N}]+").Value; }
-    static string Short(string name) { string f = First(name); return f == "hewlett" ? "hp" : f == "advanced" ? "amd" : f; }
+    static string Short(string name) { string f = First(name); return f == "hewlett" ? "hp" : f.StartsWith("asustek") ? "asus" : f == "advanced" ? "amd" : f; }
     public static bool Same(string a, string b) { return Short(a) != "" && Short(a) == Short(b); }
+
+    // Big companies sometimes forget to sign one small program. It must sit in the company's own folder in Program Files, where only an administrator
+    // can add files, next to a program with that company's valid signature. That makes it likely, not proven, so it is never "confirmed".
+    static bool Beside(string file, string claimed)
+    {
+        try
+        {
+            string full = Path.GetFullPath(file), folder = Path.GetDirectoryName(full);
+            string home = new[] { Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 }.Select(f => Environment.GetFolderPath(f)).FirstOrDefault(f => f != "" && Leftovers.Inside(full, f));
+            if (home == null || !Same(full.Substring(home.Length + 1).Split('\\')[0], claimed)) return false;
+            return Directory.GetFiles(folder, "*.exe").Where(f => !f.Equals(full, StringComparison.OrdinalIgnoreCase)).Take(20).Any(f => Verify(f) == 0 && Same(Signer(f), claimed));
+        }
+        catch { return false; }
+    }
 
     public static Maker OfFile(string file, string claimed)
     {
@@ -114,7 +128,7 @@ public static class Makers
                 m.Why = "none"; break;
             default: m.Why = "weak"; break;                                                    // self-made or out of date
         }
-        if (Famous.Contains(First(claimed))) { m.Level = Trust.Closer; m.Why = "famous"; }
+        if (Famous.Contains(First(claimed))) { if (m.Why == "none" && Beside(file, claimed)) m.Why = "beside"; else { m.Level = Trust.Closer; m.Why = "famous"; } }
         else if (Leftovers.Inside(file, Path.GetTempPath().TrimEnd('\\'))) { m.Level = Trust.Closer; m.Why = "temp"; }
         return m;
     }
@@ -216,7 +230,7 @@ public static class Makers
             {
                 if (s.Made.Level != Trust.NotChecked || s.Path == "") continue; // Store apps are already known
                 string file = s.Path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? Target(s.Path) : s.Path; if (file == "" || !File.Exists(file)) continue;
-                s.Company = (FileVersionInfo.GetVersionInfo(file).CompanyName ?? "").Trim();
+                s.Company = Catalog.Named(FileVersionInfo.GetVersionInfo(file).CompanyName);
                 string key = file + " " + Stamp(file); Maker m; lock (seen) if (!seen.TryGetValue(key, out m)) m = null;
                 if (m == null) { m = OfFile(file, s.Company); lock (seen) seen[key] = m; }
                 s.Made = m;
@@ -235,7 +249,7 @@ public static class Makers
     public static string Explain(AppItem a)
     {
         var m = a.Made; string claim = a.Publisher == "" ? "It doesn't name a company." : "It says it's made by " + a.Publisher + ".";
-        const string care = "\n\nDid you, or someone you trust, install it on purpose? Then it's probably fine. If you don't know it, scan its file with Bitdefender: choose Show its file, then right-click the file. You can also remove the app.";
+        const string care = "\n\nDid you, or someone you trust, install it on purpose? Then it's probably fine. If you don't know it, scan its file with your antivirus: choose Show its file, then right-click the file. You can also remove the app.";
         switch (m.Why)
         {
             case "signed": return "The company is confirmed: " + m.Signer + "." + (a.Publisher == "" || Same(a.Publisher, m.Signer) ? "" : "\n\nThe app calls its maker " + a.Publisher + ". Two names are common.")
@@ -244,12 +258,13 @@ public static class Makers
             case "other": return "This app looks suspicious. " + claim + " But it was signed by " + m.Signer + ", which is a different company. Fake apps like to use well-known names." + care;
             case "store": return "The company is confirmed" + (a.Publisher == "" ? "." : ": " + a.Publisher + ".") + "\n\nIt's from the Microsoft Store, and Windows checked its signature.";
             case "outside": return "The company is confirmed" + (a.Publisher == "" ? "." : ": " + a.Publisher + ".") + "\n\nIt's not from the Microsoft Store, but Windows checked its signature.";
-            case "changed": return "This app looks suspicious. It was signed by " + (m.Signer == "" ? "a company" : m.Signer) + ", but its file was changed after that. A virus can do this, and so can a broken update.\n\nScan its file with Bitdefender: choose Show its file, then right-click the file. If you still want the app, install it again from its own website.";
-            case "blocked": return "This app looks suspicious. Its signature was withdrawn, or Windows doesn't trust it any more.\n\nScan its file with Bitdefender: choose Show its file, then right-click the file. If you don't need the app, remove it.";
+            case "changed": return "This app looks suspicious. It was signed by " + (m.Signer == "" ? "a company" : m.Signer) + ", but its file was changed after that. A virus can do this, and so can a broken update.\n\nScan its file with your antivirus: choose Show its file, then right-click the file. If you still want the app, install it again from its own website.";
+            case "blocked": return "This app looks suspicious. Its signature was withdrawn, or Windows doesn't trust it any more.\n\nScan its file with your antivirus: choose Show its file, then right-click the file. If you don't need the app, remove it.";
             case "famous": return "This app looks suspicious. " + claim + " Programs from a company that size are nearly always signed, and this one isn't. It can still be real, but fake apps like to use well-known names." + care;
+            case "beside": return "Broom can't confirm the company. " + claim + " It isn't signed, but it sits in that company's own folder, next to a program with the company's valid signature. So it's probably real, but not proven." + care;
             case "temp": return "This app looks suspicious. " + claim + " It isn't signed, and it runs from the folder for temporary files, where normal apps don't live." + care;
             case "weak": return "Broom can't confirm the company. " + claim + " It's signed" + (m.Signer == "" ? "" : " as " + m.Signer) + ", but the signature is out of date or was made by the app's own maker, so nobody checked the name." + care;
-            case "nofile": return "Broom can't confirm the company. " + claim + " Broom didn't find its main program, so there was nothing to check." + care.Replace(" scan its file with Bitdefender: choose Show its file, then right-click the file. You can also remove the app.", " look it up, or remove it.");
+            case "nofile": return "Broom can't confirm the company. " + claim + " Broom didn't find its main program, so there was nothing to check." + care.Replace(" scan its file with your antivirus: choose Show its file, then right-click the file. You can also remove the app.", " look it up, or remove it.");
             case "none": return "Broom can't confirm the company. " + claim + " It has no digital signature to prove the name.\n\nThat doesn't mean it's bad. Many small free apps don't have one." + care;
         }
         return claim + "\n\nThat is only what the app says about itself. Choose Check the companies above the list to see if it's true.";

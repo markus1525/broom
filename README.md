@@ -5,14 +5,14 @@
 <h1 align="center">Broom</h1>
 
 <p align="center">
-  A small, free laptop care app for Windows 11.<br>
-  It checks your laptop, clears old files and removes apps. It always asks first.<br>
-  <b>Your data stays on your laptop, in your hands.</b>
+  A small, free care app for Windows 10 and 11, for laptops and desktops of any maker.<br>
+  It checks your device, clears old files and removes apps. It always asks first.<br>
+  <b>Your data stays on your device, in your hands.</b>
 </p>
 
 <p align="center">
   <a href="https://github.com/markus1525/broom/releases/latest"><img src="https://img.shields.io/github/v/release/markus1525/broom?label=version&color=B79CFF" alt="Latest version"></a>
-  <img src="https://img.shields.io/badge/Windows-11-2B3C8F" alt="Made for Windows 11">
+  <img src="https://img.shields.io/badge/Windows-10%20and%2011-2B3C8F" alt="Made for Windows 10 and 11">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-2B3C8F" alt="MIT licence"></a>
 </p>
 
@@ -30,27 +30,50 @@
 
 | When this happens | Broom can help you |
 |---|---|
-| The laptop feels slow | See which apps use the most RAM and processor, and close them |
+| Your device feels slow | See which apps use the most RAM and processor, and close them |
 | Windows takes long to start | Turn off apps that open by themselves |
 | Storage is getting full | Find temporary files, big files, old downloads and duplicates |
 | An app leaves things behind | Remove the app, then choose which leftovers go too |
 | You don't know an app | Check if its company name is real |
-| The fan is loud or the laptop is hot | See if heat slowed it down, and turn on Quiet mode |
+| The fan is loud or the device is hot | See if heat slowed it down, and turn on Quiet mode |
 | You wonder about the battery | See how much it still holds compared to new |
+| You want to know what is inside | See the real model, processor, RAM, graphics and drives |
 
 You don't need to know much about computers. Broom uses short, plain words and tells you what each step changes before you say yes.
 
 ## Your privacy
 
-**Your privacy is in your hands, not mine.** Broom works on your laptop and sends me nothing. I can't see your files, your apps or anything you do in it.
+**Your privacy is in your hands, not mine.** Broom works on your device and sends me nothing. I can't see your files, your apps or anything you do in it.
 
+- **It asks first:** on the first start Broom says what it reads and what it can change. It reads nothing before you agree
 - **No account:** there is nothing to sign up for
 - **No ads and no tracking:** Broom doesn't count or report what you do
 - **No server:** Broom has no place to send your data to
 - **Your notes stay with you:** settings, history and app notes are plain files in the `data` folder next to `Broom.exe`. You can open or delete them at any time
 - **Open source:** anyone can read the [code](Broom/source) and check this
 
-**When is the internet used?** Only for app updates, and only after you press a button. Broom then asks winget, the app installer from Microsoft that comes with Windows. Winget downloads a public list of app versions, and downloads an update if you choose one. If you never use App updates, Broom never asks for the internet.
+### What Broom reads
+
+| What | Why |
+|---|---|
+| Your device: name, maker, model, main board, processor, RAM, graphics, screen, drives, battery, BIOS and Windows version | To show them on This Device and Account, and to give tips that fit |
+| The serial number | Only when you press **Show**. It isn't copied or saved |
+| Your Windows account name and picture | For the Account page |
+| Your apps, their companies, what is running and what starts with Windows | For Apps, Startup and Health |
+| Names, sizes and dates of files | To find what can be cleaned. It looks inside your own files only to find copies and similar photos, when you ask |
+
+Names are read fresh from Windows each time, so a new device or account name shows up by itself. Broom doesn't keep a copy of them.
+
+You can say no. Broom then explains what won't work, closes, and has read nothing. You can also take your yes back later, in Settings under **Your permission**.
+
+![The question on the first start, with what Broom reads and what it can change](Pictures/dark/first.png)
+
+**When is the internet used?** Only for these two, and only after you press a button:
+
+- **App updates.** Broom asks winget, the app installer from Microsoft that comes with Windows. Winget downloads a public list of app versions, and downloads an update if you choose one. 
+- **Check for updates**, for Broom itself. Broom asks GitHub for the newest version and downloads it if you choose Update. GitHub sees your internet address, like any website you visit. I get nothing
+
+You can also let Broom check for its own updates once a day. That is off until you turn it on. If you use none of these, Broom never asks for the internet. Reading who made an app happens on your device.
 
 Other companies' programs follow their own rules. When you remove an app, Broom opens that app's own uninstaller, and some uninstallers go online by themselves.
 
@@ -62,13 +85,13 @@ One button looks at speed, heat, storage, battery, startup apps and temporary fi
 
 | Dark | Light |
 |---|---|
-| ![Health check result in dark mode](Pictures/dark/check.png) | ![Health check result in light mode](Pictures/light/check.png) |
+| ![Health check result in dark mode](Pictures/dark/result.png) | ![Health check result in light mode](Pictures/light/result.png) |
 
 ### Cleaning
 
 - Clears temporary files, crash reports and browser caches
 - Shows the exact files before anything goes
-- Finds duplicates, similar photos, old screenshots, big files and empty folders
+- Finds duplicates, similar photos, old screenshots, files over 100 MB, 1 GB or 10 GB, and empty folders
 - Moves your own files to the Recycle Bin, so you can get them back
 
 ![Storage page in dark mode](Pictures/dark/storage.png)
@@ -77,7 +100,7 @@ One button looks at speed, heat, storage, battery, startup apps and temporary fi
 
 - Lists every app with its size, company, RAM and processor use
 - Removes apps and looks for what they leave behind
-- Warns you before you remove something important, such as a driver
+- Warns you before you remove something important, such as a driver, an antivirus, or the tools of your PC's maker
 - Shows which apps have a newer version, and updates one when you ask
 
 ### Startup and speed
@@ -85,6 +108,12 @@ One button looks at speed, heat, storage, battery, startup apps and temporary fi
 - Turns startup apps on or off, with an Undo button
 - Shows the biggest apps over the last 7 days, if you turn that on
 - Has a Quiet mode that uses less power
+
+### Fits your device
+
+- Shows the real model. On a self-built PC it shows the main board instead
+- On a PC without a battery, the battery parts make room for power settings
+- Knows the tools of HP, ASUS, Dell, Lenovo, Acer, MSI, Gigabyte, ASRock, Samsung, Razer, Huawei, Honor, LG, Dynabook, Fujitsu and VAIO, and of NVIDIA, AMD and Intel graphics
 
 ### Easy to use
 
@@ -97,7 +126,7 @@ The [full guide](docs/Guide.md) explains every page.
 
 ## Install
 
-You need Windows 11. There is no setup program, and Broom doesn't need administrator rights.
+You need Windows 10 (version 1903 or newer) or Windows 11. There is no setup program, and Broom doesn't run as administrator.
 
 1. Open the [latest release](https://github.com/markus1525/broom/releases/latest) and download the file that starts with `Broom` and ends with `.zip`
 2. Right-click the file and choose **Extract All**
@@ -110,15 +139,25 @@ You need Windows 11. There is no setup program, and Broom doesn't need administr
 
 ### First steps
 
-1. Press **Start health check** on Home
-2. Choose a marked part to see what helps
-3. Open **Storage** and press **Scan** to see what can be cleaned. Scanning only looks
+1. Read what Broom may look at, and choose **Agree and start**
+2. Press **Start health check** on Home
+3. Choose a marked part to see what helps
+4. Open **Storage** and press **Scan** to see what can be cleaned. Scanning only looks
 
 ### Update
 
-1. Close Broom
-2. Download the new version and copy its files over the old ones
-3. Keep the `data` folder. It holds your settings and history
+1. In Broom, open **Settings** and press **Check for updates**
+2. Read what's new and press **Update**
+
+Broom downloads the new version from the [releases on this page](https://github.com/markus1525/broom/releases), checks that the download is complete and undamaged, and opens it. Your settings and history stay. If the new version doesn't open, the old one comes back.
+
+The check compares the file with the SHA-256 that GitHub shows. It finds a damaged download. It can't tell whether someone took over my GitHub account.
+
+**From 1.7 or older**, do it by hand once, because those versions don't have the button: close Broom, download the new version, and copy its files over the old ones. Keep the `data` folder, it holds your settings and history.
+
+### When Windows asks for permission
+
+Windows asks you itself, and only when a step needs an administrator: to remove or update some apps, clear what they leave behind, change a startup app for everyone on the device, or close a program that runs as administrator. If you choose No, that step isn't done and Broom tells you.
 
 ### Uninstall
 
@@ -134,14 +173,23 @@ You need Windows 11. There is no setup program, and Broom doesn't need administr
 
 ## Questions
 
-**Does it work on a Mac or Windows 10?**
-Not on a Mac. It was made for Windows 11 and hasn't been tested on Windows 10.
+**Which Windows does it work on?**
+Windows 10 and 11. It doesn't work on a Mac, and it isn't made for Windows 7 or 8: they miss icons, Store apps and the app installer that Broom uses.
 
-**Does it only work on HP laptops?**
-It was first made for an HP laptop, so some tips mention HP Support Assistant. It hasn't been tested on other brands yet.
+**Does it work on my brand?**
+It should work on any brand, and on self-built PCs. This is what was really tried:
 
-**Does it make the laptop faster by itself?**
-No. It has no RAM booster. It shows you what slows the laptop down, and you decide what to change.
+| | |
+|---|---|
+| Worked on a real device | Version 1.9 on a desktop with Windows 10: every page, the first-start question, updating Broom itself, and turning a startup app off and on after Windows asked for permission. An older version, 1.7, on an HP laptop with Windows 11 |
+| Tested automatically | Every page on Windows Server 2022 and 2025, the server versions of Windows 10 and 11 |
+| Only expected to work | Devices from Dell, Lenovo, Acer, MSI, Samsung and others, AMD and Intel graphics, tablets, and PCs with an ARM processor. Broom knows the names of their tools, but nobody has tried it there yet |
+| Not tried on a real device | Version 1.9 on any laptop or on Windows 11. Really removing, cleaning, updating or ending apps, moving files to the Recycle Bin, choosing No when Windows asks for permission, renaming the device, and the message that an older Broom is still open |
+
+If you try it on one of those, please [tell me how it went](https://github.com/markus1525/broom/issues).
+
+**Does it make my device faster by itself?**
+No. It has no RAM booster. It shows you what slows it down, and you decide what to change.
 
 **Has everything been tested?**
 Not yet. [This list](CONTRIBUTING.md#not-tested-yet) shows what still needs a real test, such as removing a real app.
@@ -155,10 +203,10 @@ Broom is written in C# and WPF on .NET Framework 4.8. It builds with the compile
 
 | Folder or file | What it is |
 |---|---|
-| `Broom` | Version 1.7: the app, its font and the source code |
+| `Broom` | Version 1.9: the app, its font and the source code |
 | `Broom tests` | Test scripts. Read their `README.md` first |
-| `Older versions` | 1.1 to 1.6, each with its source code |
-| `Pictures` | The logo and how 1.7 looks |
+| `Older versions` | 1.1 to 1.7, each with its source code |
+| `Pictures` | The logo and how 1.9 looks |
 | `docs` | The full guide |
 | `checksums.txt` | To check that every file was copied well |
 
@@ -166,6 +214,6 @@ Broom is written in C# and WPF on .NET Framework 4.8. It builds with the compile
 
 Broom is free to use, change and share under the [MIT licence](LICENSE).
 
-The Quicksand font by Andrew Paglinawan has its own licence, the [SIL Open Font License 1.1](LICENSE-Quicksand.txt). The layout is inspired by Microsoft PC Manager. Broom isn't made by Microsoft or HP.
+The Quicksand font by Andrew Paglinawan has its own licence, the [SIL Open Font License 1.1](LICENSE-Quicksand.txt). The layout is inspired by Microsoft PC Manager. Broom isn't made by Microsoft or by any PC maker. All names belong to their owners.
 
 <p align="center">Developed by Markus with love 💜</p>

@@ -22,7 +22,8 @@ public partial class HomeView
         Tile(g, "Storage", "\uEDA2", "Storage", "Free space", delegate { if (last == null) AskScan("Storage"); else GoStorage(); });
         Tile(g, "Slow", "\uEC4A", "Speed", "RAM and busy apps", delegate { Problem("Slow"); });
         Tile(g, "Fan", "\uECAD", "Heat or a loud fan", "What can cause it", delegate { Problem("Fan"); });
-        Tile(g, "Battery", "\uE83F", "Battery", "Health and use", delegate { Problem("Battery"); });
+        if (ThisPc.Desktop) Tile(g, "Battery", "\uE945", "Power", "Power mode and sleep", delegate { Problem("Battery"); });
+        else Tile(g, "Battery", "\uE83F", "Battery", "Health and use", delegate { Problem("Battery"); });
 
         big = false; g = Group(box, "Free up space");
         Tile(g, "Junk", "\uEA99", "Temporary files", "Safe to clean", delegate { if (last == null) AskScan("Storage"); else GoStorage(); });
@@ -79,8 +80,8 @@ public partial class HomeView
 
     void SetUpMeters()
     {
-        var g = Get<UniformGrid>("Meters");
-        foreach (var x in new[] { new[] { "Ram", "RAM in use" }, new[] { "Cpu", "Processor" }, new[] { "Disk", "Storage in use" }, new[] { "Charge", "Battery charge" } })
+        var g = Get<UniformGrid>("Meters"); if (ThisPc.Desktop) g.Columns = 3;
+        foreach (var x in new[] { new[] { "Ram", "RAM in use" }, new[] { "Cpu", "Processor" }, new[] { "Disk", "Storage in use" }, new[] { "Charge", "Battery charge" } }.Where(x => x[0] != "Charge" || !ThisPc.Desktop)) // no battery, no meter
         {
             var m = new Meter { Bar = new Border { CornerRadius = new CornerRadius(4), VerticalAlignment = VerticalAlignment.Bottom, Height = 0 }, Value = new TextBlock { Name = "Now" + x[0], Text = "…", FontSize = 20, FontWeight = FontWeights.Bold } }; meters[x[0]] = m; m.Bar.SetResourceReference(Border.BackgroundProperty, "Bar");
             var track = new Border { Width = 8, Height = 48, CornerRadius = new CornerRadius(4), Child = m.Bar, Margin = new Thickness(0, 0, 14, 0) }; track.SetResourceReference(Border.BackgroundProperty, "Track");
@@ -94,7 +95,7 @@ public partial class HomeView
     public void Now()
     {
         double used, total; Probe.Ram(out used, out total); var d = new System.IO.DriveInfo(System.IO.Path.GetPathRoot(Environment.SystemDirectory)); int charge = Battery.Percent(); double cpu = Probe.Cpu();
-        double ram = 100 * used / total; Meters("Ram", ram, ram >= 95 ? 2 : ram >= 85 ? 1 : 0); Meters("Cpu", cpu, cpu >= 85 ? 1 : 0); double full = 100.0 * (d.TotalSize - d.AvailableFreeSpace) / d.TotalSize; Meters("Disk", full, full >= 95 ? 2 : full >= 85 ? 1 : 0); Meters("Charge", charge, charge < 0 || charge > 20 ? 0 : charge > 7 ? 1 : 2);
+        double ram = 100 * used / total; Meters("Ram", ram, ram >= 95 ? 2 : ram >= 85 ? 1 : 0); Meters("Cpu", cpu, cpu >= 85 ? 1 : 0); double full = 100.0 * (d.TotalSize - d.AvailableFreeSpace) / d.TotalSize; Meters("Disk", full, full >= 95 ? 2 : full >= 85 ? 1 : 0); if (!ThisPc.Desktop) Meters("Charge", charge, charge < 0 || charge > 20 ? 0 : charge > 7 ? 1 : 2);
     }
 
     void Meters(string key, double value, int level)
@@ -131,7 +132,7 @@ public partial class HomeView
     void AskQuiet()
     {
         bool on = !IsQuiet;
-        ask(on ? "Turn on quiet mode?" : "Turn off quiet mode?", on ? "Windows' power mode changes to Best power efficiency. Less heat, a quieter fan and longer battery, but everything runs a bit slower.\n\nYou can turn it off here again." : "Windows' power mode goes back to Balanced. The laptop is faster again, and can get a bit warmer.",
+        ask(on ? "Turn on quiet mode?" : "Turn off quiet mode?", on ? "Windows' power mode changes to Best power efficiency. Less heat, a quieter fan" + (ThisPc.Desktop ? "" : " and longer battery") + ", but everything runs a bit slower.\n\nYou can turn it off here again." : "Windows' power mode goes back to Balanced. The device is faster again, and can get a bit warmer.",
             on ? "Turn on" : "Turn off", delegate { SetQuiet(on); });
     }
 

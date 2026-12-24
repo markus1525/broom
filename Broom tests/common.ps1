@@ -18,7 +18,8 @@ public static class T { delegate bool F(IntPtr h, IntPtr l);
 "@
 [void][T]::SetProcessDPIAware()
 $A = [Windows.Automation.AutomationElement]; $TS = [Windows.Automation.TreeScope]
-function Open-Copy { $script:p = Start-Process "$dir\Broom.exe" -PassThru; $script:hw = $null; for ($q=0; $q -lt 100 -and -not $script:hw; $q++) { Start-Sleep -Milliseconds 100; $m = [T]::Shown($p.Id) | Where-Object { $_ -match '\|Broom$' }; if ($m) { $script:hw = [IntPtr][int64]($m.Split('|')[0]) } }; $script:root = $A::FromHandle($hw); $script:r = New-Object T+R; [void][T]::GetWindowRect($hw,[ref]$r); $script:w=$r.r-$r.l; $script:h=$r.b-$r.t }
+function Open-Copy { $script:p = Start-Process "$dir\Broom.exe" -PassThru; Find-Window }
+function Find-Window { $script:hw = $null; for ($q=0; $q -lt 300 -and -not $script:hw; $q++) { Start-Sleep -Milliseconds 100; $m = [T]::Shown($p.Id) | Where-Object { $_ -match '\|Broom$' }; if ($m) { $script:hw = [IntPtr][int64]($m.Split('|')[0]) } }; $script:root = $A::FromHandle($hw); $script:r = New-Object T+R; [void][T]::GetWindowRect($hw,[ref]$r); $script:w=$r.r-$r.l; $script:h=$r.b-$r.t }
 function Find-Id([string]$n) { $root.FindFirst($TS::Descendants, (New-Object Windows.Automation.PropertyCondition ($A::AutomationIdProperty, $n))) }
 function Find-Name([string]$n) { $root.FindFirst($TS::Descendants, (New-Object Windows.Automation.PropertyCondition ($A::NameProperty, $n))) }
 function Read-Id([string]$n) { $e = Find-Id $n; if ($e) { $e.Current.Name } else { '(not shown)' } }

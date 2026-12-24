@@ -16,7 +16,7 @@ public static class Prefs
     {
         string line = Notes.Read("prefs.txt").FirstOrDefault(l => l.StartsWith(name + "=")); return line == null ? otherwise : line.Substring(name.Length + 1);
     }
-    public static void Set(string name, string value) { Notes.Write("prefs.txt", Notes.Read("prefs.txt").Where(l => !l.StartsWith(name + "=")).Concat(new[] { name + "=" + value }).ToList(), false); }
+    public static bool Set(string name, string value) { return Notes.Write("prefs.txt", Notes.Read("prefs.txt").Where(l => !l.StartsWith(name + "=")).Concat(new[] { name + "=" + value }).ToList(), false); }
 }
 
 public class Notice { public DateTime When = DateTime.Now; public string Title = "", Text = "", Page = ""; }
@@ -45,7 +45,19 @@ public static class Notices
     public static int Unread() { string seen = Prefs.Get("read", ""); return Read().Count(n => string.CompareOrdinal(n.When.ToString("s", CultureInfo.InvariantCulture), seen) > 0); }
     public static void MarkRead() { Prefs.Set("read", DateTime.Now.ToString("s", CultureInfo.InvariantCulture)); }
 
-    // Compares with last time and looks at the free space. It only looks, and nothing leaves the laptop.
+    // Windows has one switch for the notifications of every app. While it's off, nothing from Broom appears.
+    public static bool Silent
+    {
+        get
+        {
+#if TEST
+            if (System.IO.File.Exists(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "silent.txt"))) return true;
+#endif
+            try { using (var k = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\PushNotifications")) return k != null && 0.Equals(k.GetValue("ToastEnabled")); } catch { return false; }
+        }
+    }
+
+    // Compares with last time and looks at the free space. It only looks, and nothing leaves the device.
     public static List<Notice> Look()
     {
         var found = new List<Notice>(); var past = Read(); Func<string, int, bool> lately = (t, days) => past.Any(n => n.Title == t && (DateTime.Now - n.When).TotalDays < days);

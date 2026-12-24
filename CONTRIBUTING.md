@@ -1,10 +1,10 @@
 # Changing Broom
 
-You need Windows 11. Broom uses WPF, so it can't be built or run on a Mac or Linux.
+You need Windows 10 or 11. Broom uses WPF, so it can't be built or run on a Mac or Linux.
 
 ## How it's built
 
-- C# and WPF on .NET Framework 4.8, which is already part of Windows 11
+- C# and WPF on .NET Framework 4.8, which is already part of Windows 10 (1903 or newer) and 11
 - Built with the compiler that comes with Windows, so nothing has to be downloaded
 - Font: Quicksand by Andrew Paglinawan
 - It runs without administrator rights. Windows asks when an uninstaller needs them
@@ -26,6 +26,8 @@ Adding `-Test` makes a copy for testing that only sees made-up files in a `test-
 | `Health.cs`, `RamLog.cs` | Health and Startup pages, RAM this week |
 | `Makers.cs`, `Updates.cs` | App companies, app updates |
 | `Notices.cs`, `Pages.cs` | Notifications and the daily look, the smaller pages |
+| `Welcome.cs` | The question on the first start |
+| `SelfUpdate.cs` | New versions of Broom itself. Its first lines say how a release must look |
 | `Extras.cs`, `Glide.cs`, `Scene.cs` | Light colours and helpers, smooth scrolling, the health check picture |
 | `build.ps1`, `art` | The build script, the pictures |
 
@@ -50,22 +52,29 @@ Adding `-Test` makes a copy for testing that only sees made-up files in a `test-
 - Short, plain words. Small descriptions under labels
 - Microsoft PC Manager is the example for the look
 - Lavender is the main colour. Green is fine, yellow is be careful, red is a real problem, and only for results
-- Home tiles name a part, such as "Battery", never a problem the laptop may not have
+- Home tiles name a part, such as "Battery", never a problem the device may not have
 - Rows that explain something look different from rows you can use
 - An app icon in every list, and a progress % for every task
 
 ## Rules for safety
 
+- Nothing is read before the user agrees on the first start (`Welcome.cs`). If Broom starts reading or changing something new, add it to that text and to the README
 - A notice before every check or cleaning says what it affects
 - Nothing is ticked for the user
 - Never delete browser passwords, history or cookies
 - The user's own files only go to the Recycle Bin, and one of each set of copies always stays
-- Keep the warning before removing drivers, HP tools, Bitdefender, parts of Windows and everyday apps
+- Keep the warning before removing drivers, tools of PC makers, graphics and cooling apps, virus scanners, parts of Windows and everyday apps
 - Never turn the antivirus off or add an exception for Broom. If it flags Broom, stop and find out why
 
 ## Not tested yet
 
 - [ ] Removing a real app
+- [ ] Version 1.9 on any laptop, and on Windows 11
+- [ ] Choosing No when Windows asks for an administrator. Yes worked
+- [ ] Cleaning real files, moving real files to the Recycle Bin, and ending a real app
+- [ ] The message that an older Broom is still open
+- [ ] The real tools of Dell, Lenovo, Acer, MSI, Samsung, AMD, Intel and the other makers. Only their names were tested
+- [ ] Renaming a real device while Broom is open
 - [ ] Updating a real app from the App updates page
 - [ ] A notification showing on screen
 - [ ] Scrolling and tapping with a finger
@@ -75,4 +84,4 @@ Adding `-Test` makes a copy for testing that only sees made-up files in a `test-
 
 ## Before you share something
 
-Broom's `data` folder and new screenshots can show which apps are on your laptop. Look through them before you upload anything.
+Broom's `data` folder and new screenshots can show which apps are on your device. Look through them before you upload anything.

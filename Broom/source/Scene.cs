@@ -1,4 +1,4 @@
-// The moving picture of the health check: the inside of a laptop, and a broom that goes to each part while it's being checked.
+// The moving picture of the health check: the inside of the device, and a broom that goes to each part while it's being checked.
 // Everything is drawn here, so there are no picture files. The parts only light up when the real check of that part starts or ends.
 using System;
 using System.Collections.Generic;
@@ -70,7 +70,7 @@ public class Scene
     {
         win = w;
         var glow = new Ellipse { Width = 820, Height = 430, IsHitTestVisible = false }; glow.SetResourceReference(Shape.FillProperty, "SceneGlow"); Canvas.SetLeft(glow, 70); Canvas.SetTop(glow, 30); board.Children.Add(glow); board.Children.Add(under);
-        Add("Slow", "Speed", 0, P(5.75, 4.25, 0.72)); Add("Fan", "Heat", 1, P(7.85, 2.15, 0.72)); Add("Start", "Startup", 2, P(1.25, 2.95, 0.6)); Add("Junk", "Temporary files", 3, P(2, 8.25, 0.9)); Add("Battery", "Battery", 4, P(5.3, 8.55, 0.85)); Add("Storage", "Storage", 5, P(8.45, 6.35, 0.6));
+        Add("Slow", "Speed", 0, P(5.75, 4.25, 0.72)); Add("Fan", "Heat", 1, P(7.85, 2.15, 0.72)); Add("Start", "Startup", 2, P(1.25, 2.95, 0.6)); Add("Junk", "Temporary files", 3, P(2, 8.25, 0.9)); Add("Battery", ThisPc.Desktop ? "Power" : "Battery", 4, P(5.3, 8.55, 0.85)); Add("Storage", "Storage", 5, P(8.45, 6.35, 0.6));
         var band = new LinearGradientBrush { StartPoint = new Point(0, 0.2), EndPoint = new Point(1, 0.8), RelativeTransform = sweep }; foreach (var g in new[] { new[] { 0.38, 0 }, new[] { 0.5, 1 }, new[] { 0.62, 0 } }) band.GradientStops.Add(new GradientStop(Color.FromArgb((byte)(g[1] * 70), 255, 255, 255), g[0]));
         shine = new System.Windows.Shapes.Rectangle { Width = W, Height = H, Fill = band, IsHitTestVisible = false, Opacity = 0 }; Canvas.SetLeft(shine, Left); Canvas.SetTop(shine, Top); board.Children.Add(shine);
         Label("Start", 335, 62, true); Label("Junk", 236, 146, true); Label("Battery", 290, 408, true); Label("Slow", 640, 62, false); Label("Fan", 735, 146, false); Label("Storage", 672, 408, false);
@@ -103,6 +103,13 @@ public class Scene
         using (var s = typeof(Scene).Assembly.GetManifestResourceStream(name)) { var b = BitmapDecoder.Create(s, BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad).Frames[0]; return new FormatConvertedBitmap(b, PixelFormats.Bgra32, null, 0); }
     }
 
+    // One picture as plain colours. A PC without a battery has a power supply in its place: the desk-* pictures hold only that corner, and go over the others.
+    static byte[] Colour(string name)
+    {
+        var b = Read(name); var a = Bytes(b); if (!ThisPc.Desktop || typeof(Scene).Assembly.GetManifestResourceInfo("desk-" + name) == null) return a;
+        var d = Read("desk-" + name); var o = Bytes(d); for (int y = 0; y < d.PixelHeight; y++) Buffer.BlockCopy(o, y * d.PixelWidth * 4, a, ((y + 310) * b.PixelWidth + 200) * 4, d.PixelWidth * 4); return a;
+    }
+
     static byte[] Bytes(BitmapSource b) { var a = new byte[b.PixelWidth * b.PixelHeight * 4]; b.CopyPixels(a, b.PixelWidth * 4, 0); return a; }
 
     // The colours of one picture with the see-through part of another, cut to what can be seen.
@@ -130,11 +137,11 @@ public class Scene
     public void Theme()
     {
         if (loaded && light == Colours.Light) return;
-        light = Colours.Light; loaded = true; string theme = light ? "light-" : "dark-"; var seen = Read("alpha.png"); int w = seen.PixelWidth, h = seen.PixelHeight; byte[] alpha = Bytes(seen), off = Bytes(Read(theme + "off.jpg"));
+        light = Colours.Light; loaded = true; string theme = light ? "light-" : "dark-"; var seen = Read("alpha.png"); int w = seen.PixelWidth, h = seen.PixelHeight; byte[] alpha = Bytes(seen), off = Colour(theme + "off.jpg");
         under.Children.Clear(); under.Children.Add(Cut(off, alpha, w, h)); Fan(under, "off", off, alpha, w, h);
         shine.OpacityMask = new ImageBrush(seen); if (broom.Source == null) { broom.Source = Read("broom.png"); RenderOptions.SetBitmapScalingMode(broom, BitmapScalingMode.HighQuality); }
-        var lit = new[] { "busy", "good", "care", "warn" }.ToDictionary(x => x, x => Bytes(Read(theme + x + ".jpg")));
-        foreach (var p in parts) { p.Value.Look.Children.Clear(); p.Value.Done.Children.Clear(); byte[] mask = Bytes(Read("mask" + p.Value.Mask + ".png")); foreach (var l in lit) { var c = new Canvas { Tag = l.Key, Visibility = Visibility.Collapsed }; c.Children.Add(Cut(l.Value, mask, w, h)); if (p.Key == "Fan") Fan(c, l.Key, l.Value, alpha, w, h); if (l.Key == "busy") { c.Visibility = Visibility.Visible; p.Value.Look.Children.Add(c); } else p.Value.Done.Children.Add(c); } Show(p.Value); }
+        var lit = new[] { "busy", "good", "care", "warn" }.ToDictionary(x => x, x => Colour(theme + x + ".jpg"));
+        foreach (var p in parts) { p.Value.Look.Children.Clear(); p.Value.Done.Children.Clear(); byte[] mask = Colour("mask" + p.Value.Mask + ".png"); foreach (var l in lit) { var c = new Canvas { Tag = l.Key, Visibility = Visibility.Collapsed }; c.Children.Add(Cut(l.Value, mask, w, h)); if (p.Key == "Fan") Fan(c, l.Key, l.Value, alpha, w, h); if (l.Key == "busy") { c.Visibility = Visibility.Visible; p.Value.Look.Children.Add(c); } else p.Value.Done.Children.Add(c); } Show(p.Value); }
     }
 
     void Show(Part p) { foreach (Canvas c in p.Done.Children) c.Visibility = (string)c.Tag == p.State ? Visibility.Visible : Visibility.Collapsed; string n = p.State == "busy" ? "Main" : p.State == "warn" ? "Warn" : p.State == "care" ? "Care" : p.State == "good" ? "Good" : "Soft"; p.Dot.SetResourceReference(Shape.FillProperty, n); var k = ((SolidColorBrush)win.FindResource(n)).Color; p.Glow.Fill = new RadialGradientBrush(Color.FromArgb((byte)(light ? 70 : 95), k.R, k.G, k.B), Color.FromArgb(0, k.R, k.G, k.B)); }

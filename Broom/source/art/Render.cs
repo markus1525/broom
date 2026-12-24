@@ -1,4 +1,5 @@
 // Draws the board of the health check as a lit 3D picture (a small path tracer). Only needed when the picture itself changes.
+// With "desk" as the fifth word it draws a PC without a battery. The desk-* files are the part of those pictures from 200, 310 to 640, 640: Scene.cs lays them over the others.
 using System; using System.Collections.Generic; using System.Drawing; using System.Drawing.Imaging; using System.IO; using System.Linq; using System.Runtime.InteropServices; using System.Threading.Tasks;
 
 struct V {
@@ -45,7 +46,7 @@ class Node { public V Lo, Hi; public Node A, B; public Prim[] L; }
 class Rnd { ulong s; public Rnd(ulong a) { s = a * 0x9E3779B97F4A7C15UL + 88172645463325252UL; for (int i = 0; i < 4; i++) D(); } public double D() { s ^= s << 13; s ^= s >> 7; s ^= s << 17; return (s >> 11) * (1.0 / 9007199254740992.0); } }
 
 static class Render {
-    static bool light; static List<Prim> all; static Node root; static V accent; static double glow; static bool lit, noHub;
+    static bool light; static List<Prim> all; static Node root; static V accent; static double glow; static bool lit, noHub, desk;
     static Mat board, chassis, grey, metal, chip, copper, pins, trace, paper, glass, dark, acc, soft;
     static V C(double r, double g, double b) { return new V(r, g, b); }
     static Mat M(V c, double rough, double f0 = 0.04, bool isMetal = false) { return new Mat { C = c, Rough = rough, F0 = f0, Metal = isMetal }; }
@@ -96,9 +97,16 @@ static class Render {
         double[] turn = { 4, -9, 12, -4, 8, -14, 3 }; for (int i = 0; i < 7; i++) Box(2.0 + (i % 3 - 1) * 0.07, 8.25 + (i % 2) * 0.08, 0.03 + i * 0.125, 1.75, 2.2, 0.07, 0.03, i % 2 == 0 ? acc : paper, 3, turn[i]);
         { double a = 3 * Math.PI / 180; Func<double, double, V> at = (u, v) => new V(1.93 + u * Math.Cos(a) - v * Math.Sin(a), 8.25 + u * Math.Sin(a) + v * Math.Cos(a), 0); double[] len = { 0.7, 1.25, 1.1, 1.25, 0.85 }; for (int i = 0; i < 5; i++) { V q = at(-0.65 + len[i] / 2, -0.75 + i * 0.36); Box(q.x, q.y, 0.84, len[i], i == 0 ? 0.17 : 0.1, 0.03, 0.013, soft, 3, 3); } }
 
+        // 4 power: on a PC without a battery the power supply, with a lightning bolt, stands where the cells are
+        if (desk) {
+            Box(5.3, 8.55, 0, 3.5, 2.3, 0.2, 0.08, grey, 4); Box(5.3, 8.55, 0.18, 3.1, 1.95, 0.56, 0.1, metal, 4); Box(5.3, 8.55, 0.7, 2.75, 1.62, 0.2, 0.08, acc, 4);
+            for (int i = 0; i < 9; i++) Box(4.3 + i * 0.25, 9.525, 0.3, 0.11, 0.03, 0.32, 0.012, dark, 4); for (int i = 0; i < 3; i++) { double y = 8.0 + i * 0.5; Box(6.86, y, 0.3, 0.05, 0.34, 0.3, 0.02, dark, 4); Box(6.95, y, 0.38, 0.2, 0.16, 0.14, 0.03, pins, 4); }
+            double q = Math.Sqrt(0.5); Func<double, double, V> at = (u, v) => new V(5.3 + (u - v) * q, 8.55 + (-u - v) * q, 0.92); var bolt = new[] { at(0.26, 0.72), at(-0.3, -0.06), at(0.3, 0.06), at(-0.26, -0.72) }; for (int i = 0; i < 3; i++) Cap(bolt[i], bolt[i + 1], 0.115, soft, 4);
+        }
         // 4 battery: three glass cells
+        else {
         Box(5.3, 8.55, 0, 3.5, 2.3, 0.22, 0.09, grey, 4); Box(5.3, 8.55, 0.2, 3.2, 2.05, 0.08, 0.03, chip, 4);
-        for (int i = 0; i < 3; i++) { double y = 7.87 + i * 0.68, z = 0.6; Cap(C(4.25, y, z), C(6.3, y, z), 0.2, acc, 4); Cap(C(4.15, y, z), C(6.4, y, z), 0.3, glass, 4); foreach (double x in new[] { 4.02, 6.55 }) { var p = Cyl(x, y, z - 0.15, 0.32, 0.36, 0.07, metal, 4); Axis(p, C(1, 0, 0)); } var tip = Cyl(6.78, y, z - 0.07, 0.13, 0.16, 0.04, pins, 4); Axis(tip, C(1, 0, 0)); }
+        for (int i = 0; i < 3; i++) { double y = 7.87 + i * 0.68, z = 0.6; Cap(C(4.25, y, z), C(6.3, y, z), 0.2, acc, 4); Cap(C(4.15, y, z), C(6.4, y, z), 0.3, glass, 4); foreach (double x in new[] { 4.02, 6.55 }) { var p = Cyl(x, y, z - 0.15, 0.32, 0.36, 0.07, metal, 4); Axis(p, C(1, 0, 0)); } var tip = Cyl(6.78, y, z - 0.07, 0.13, 0.16, 0.04, pins, 4); Axis(tip, C(1, 0, 0)); } }
 
         // 5 storage: an SSD stick
         Box(8.45, 4.78, 0, 1.75, 0.5, 0.5, 0.08, grey, 5); Box(8.45, 6.85, 0.24, 1.5, 4.0, 0.12, 0.04, board, 5); Box(8.45, 8.6, 0, 0.6, 0.5, 0.26, 0.06, grey, 5); Cyl(8.45, 8.72, 0.34, 0.24, 0.1, 0.04, metal, 5);
@@ -164,8 +172,8 @@ static class Render {
         Save(name + (jpg ? ".jpg" : ".png"), w, h, i => jpg ? rgb[i] : (rgb[i] & 0xFFFFFFu) | (uint)al[i] << 24, jpg); alpha = al; cover = cov; }
 
     static void Main(string[] a) {
-        System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.BelowNormal; string to = a[0]; int spp = int.Parse(a[1]); double q = double.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture); string only = a.Length > 3 ? a[3] : ""; double U = 31 * q; int w = (int)(590 * q), h = (int)(400 * q); byte[] al;
-        var states = new[] { Tuple.Create("off", new V()), Tuple.Create("gold", C(1, 0.56, 0.08)), Tuple.Create("good", C(0.05, 0.72, 0.36)), Tuple.Create("warn", C(1, 0.2, 0.16)) };
+        System.Diagnostics.Process.GetCurrentProcess().PriorityClass = System.Diagnostics.ProcessPriorityClass.BelowNormal; string to = a[0]; int spp = int.Parse(a[1]); double q = double.Parse(a[2], System.Globalization.CultureInfo.InvariantCulture); string only = a.Length > 3 ? a[3] : ""; double U = 31 * q; int w = (int)(590 * q), h = (int)(400 * q); byte[] al; desk = a.Length > 4 && a[4] == "desk";
+        var states = new[] { Tuple.Create("off", new V()), Tuple.Create("care", C(1, 0.56, 0.08)), Tuple.Create("good", C(0.05, 0.72, 0.36)), Tuple.Create("warn", C(1, 0.2, 0.16)), Tuple.Create("busy", C(0.39, 0.27, 0.78)) };
         foreach (string theme in new[] { "dark", "light" }) foreach (var s in states) { string n = theme + "-" + s.Item1; if (only != "" && !only.Split(',').Contains(n)) continue; var clock = System.Diagnostics.Stopwatch.StartNew(); light = theme == "light"; lit = s.Item1 != "off"; accent = s.Item2; glow = light ? 0.14 : 0.4; Board(); Picture(Path.Combine(to, n), U, 295 * q, 40 * q, w, h, spp, true, out al);
             if (n == "dark-off") { Save(Path.Combine(to, "alpha.png"), w, h, i => (uint)al[i] << 24 | 0xFFFFFFu, false); for (int p = 0; p < 6; p++) { var m = Mask(p, w, h, 34 * q); Save(Path.Combine(to, "mask" + p + ".png"), w, h, i => (uint)(255 * m[i] * al[i] / 255.0 + 0.5) << 24 | 0xFFFFFFu, false); } }
             Console.WriteLine(n + " " + all.Count + " shapes " + clock.Elapsed.TotalSeconds.ToString("0") + " s"); }

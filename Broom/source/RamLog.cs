@@ -106,7 +106,7 @@ public partial class HealthView
     void AskWeek(CheckBox c)
     {
         bool on = c.IsChecked == true; PutWeek(); // the switch moves when it's really done
-        ask(on ? "Note RAM use this week?" : "Stop noting RAM use?", on ? "Every 30 minutes, Windows starts Broom for a moment without a window, also when Broom is closed.\n\nIt notes the names of the apps that use the most RAM, and how much. Notes older than 7 days are removed.\n\nNothing is closed or changed, and the notes stay on this laptop."
+        ask(on ? "Note RAM use this week?" : "Stop noting RAM use?", on ? "Every 30 minutes, Windows starts Broom for a moment without a window, also when Broom is closed.\n\nIt notes the names of the apps that use the most RAM, and how much. Notes older than 7 days are removed.\n\nNothing is closed or changed, and the notes stay on this device."
             : "Broom stops noting, and its Windows task is removed. The numbers so far stay for up to 7 days.", on ? "Turn on" : "Turn off", async delegate {
             string bad = await Task.Run(() => RamLog.Set(on)); ShowWeek(); say(bad != "" ? "Windows didn't allow it: " + bad : on ? "Broom notes RAM use every 30 minutes." : "Broom no longer notes RAM use.");
         });

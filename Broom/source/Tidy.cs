@@ -16,12 +16,28 @@ public partial class HomeView
     class Tool
     {
         public string Symbol = "", Title = "", Short = "", Note = "", Head = "", Body = "", Page = "", Tip = "", None = "Broom found nothing here.";
+        public bool Sizes;          // the user can choose how big
         public bool Pictures, Sets; // Sets: each group is one set of copies, and one of each stays
         public int Most = 60;       // rows for each group, or groups when they are sets
         public Func<Action<double>, List<Choice>> Go;
     }
 
-    const string OnlyLooks = "\n\nNothing is changed, and nothing leaves the laptop. You choose afterwards.";
+    const string OnlyLooks = "\n\nNothing is changed, and nothing leaves the device. You choose afterwards.";
+    // Big files: the sizes to choose from, and the one chosen now. Only what is shown changes, so Broom doesn't look again.
+    static readonly long[] Steps = { 100L << 20, 1L << 30, 10L << 30 }; static readonly string[] StepNames = { "100 MB", "1 GB", "10 GB" }; int step;
+    bool Fits(Choice c) { return !tool.Sizes || c.Bytes >= Steps[step]; }
+
+    void SizeRow()
+    {
+        var line = new WrapPanel { Margin = new Thickness(0, 4, 12, 0) };
+        for (int i = 0; i < Steps.Length; i++)
+        {
+            int at = i; var b = new RadioButton { Content = "Over " + StepNames[i], GroupName = "Sizes" + pageNumber, IsChecked = i == step, Style = (Style)win.FindResource("Chip") };
+            b.Checked += delegate { if (busy) return; step = at; ShowFound(); ((WrapPanel)rows.Children[0]).Children[at].Focus(); }; line.Children.Add(b);
+        }
+        rows.Children.Add(line);
+    }
+
     Tool tool; List<Choice> found = new List<Choice>(); readonly List<CheckBox> picks = new List<CheckBox>();
     volatile bool stop; bool looking, here; int pageNumber;
 
@@ -40,9 +56,9 @@ public partial class HomeView
         l.Add(new Tool { Symbol = "\uE91B", Title = "Similar photos", Short = "Almost the same", Note = "Photos that look almost the same, such as five of one pose.", Head = "Look for similar photos?",
             Body = "Broom opens the photos in " + own + ", and shows the ones that look alike. Others who see the screen see them too.\n\nThis can take a few minutes. You can stop at any time." + OnlyLooks,
             Page = "Similar photos", None = "Broom found no similar photos.", Tip = "Look closely, Broom can be wrong. One always stays.", Pictures = true, Sets = true, Most = 30, Go = t => Personal.Similar(Personal.OwnFolders(), t) });
-        l.Add(new Tool { Symbol = "\uE8A5", Title = "Big files", Short = "Over 100 MB", Note = "Files over 100 MB, the biggest first.", Head = "Look for big files?",
-            Body = "Broom goes through " + own + ", at names, sizes and dates only." + OnlyLooks,
-            Page = "Your big files", None = "You have no files over 100 MB there.", Tip = "Tick what you don't need.", Go = t => Personal.Big(Personal.OwnFolders(), 104857600, t) });
+        l.Add(new Tool { Symbol = "\uE8A5", Title = "Big files", Short = "You choose the size", Note = "Files over 100 MB, 1 GB or 10 GB, the biggest first.", Head = "Look for big files?",
+            Body = "Broom goes through " + own + ", at names, sizes and dates only.\n\nIt looks once for everything over 100 MB. Then you can switch to over 1 GB or 10 GB right away." + OnlyLooks,
+            Page = "Your big files", Sizes = true, None = "You have no files over 100 MB there.", Tip = "Tick what you don't need.", Go = t => Personal.Big(Personal.OwnFolders(), Steps[0], t) });
         l.Add(new Tool { Symbol = "\uE8B7", Title = "Empty folders", Short = "Just tidying", Note = "Tidies up, but frees almost no space.", Head = "Look for empty folders?",
             Body = "Broom looks for folders with nothing in them in " + own + "." + OnlyLooks,
             Page = "Empty folders", None = "Broom found no empty folders.", Tip = "Not sure? Leave it. Some apps need theirs.", Go = t => Personal.Hollows(Personal.OwnFolders(), t) });
@@ -60,7 +76,7 @@ public partial class HomeView
     // The bar with the move button. It stays in view while the list scrolls, but only on these pages.
     public void Bar(bool onHome)
     {
-        here = onHome; bool on = here && clean == "Tool" && !busy && found.Count > 0;
+        here = onHome; bool on = here && clean == "Tool" && !busy && found.Any(Fits);
         Get<DockPanel>("PickBar").Visibility = on ? Visibility.Visible : Visibility.Collapsed;
         Get<Button>("PickExtra").Visibility = on && tool.Sets && !tool.Pictures ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -77,7 +93,7 @@ public partial class HomeView
     async Task<T> Looking<T>(string heading, Func<Action<double>, T> work) where T : class
     {
         clean = "Tool"; listed = null; found = new List<Choice>(); picks.Clear(); pageNumber++; Bar(here); go("Storage"); Get<ScrollViewer>("Storage").ScrollToTop(); rows.Children.Clear(); pageTitle.Text = heading; say("");
-        var back = Get<Button>("PageBack"); stop = false; looking = true; back.Content = "Stop"; back.Visibility = Visibility.Visible; back.Focus(); T got = null; string failed = ""; var began = DateTime.Now;
+        var back = Get<Button>("PageBack"); stop = false; looking = true; Personal.Closed = 0; back.Content = "Stop"; back.Visibility = Visibility.Visible; back.Focus(); T got = null; string failed = ""; var began = DateTime.Now;
         var tell = Working("Looking…"); Action<double> check = delegate(double x) { if (stop) throw new OperationCanceledException(); tell(x); };
 #if TEST
         if (File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "slow.txt"))) { var fast = work; work = c => { for (int i = 0; i < 100; i++) { c(i); System.Threading.Thread.Sleep(80); } return fast(c); }; } // a look that takes a while
@@ -92,7 +108,7 @@ public partial class HomeView
     async void Run(Tool t)
     {
         if (busy) return;
-        tool = t; var got = await Looking(t.Page, t.Go);
+        tool = t; step = 0; var got = await Looking(t.Page, t.Go);
         if (got != null) { found = got; ShowFound(); }
     }
 
@@ -101,8 +117,9 @@ public partial class HomeView
     void ShowFound()
     {
         rows.Children.Clear(); picks.Clear(); int page = ++pageNumber; var pictures = new List<KeyValuePair<Image, string>>(); var t = tool;
-        pageNote.Text = found.Count == 0 ? t.None : t.Tip + " Ticked files go to the Recycle Bin.";
-        var groups = found.GroupBy(c => c.Group).ToList();
+        pageNote.Text = (found.Count == 0 ? t.None : t.Tip + " Ticked files go to the Recycle Bin.") + Personal.ClosedNote;
+        if (t.Sizes && found.Count > 0) { SizeRow(); if (!found.Any(Fits)) pageNote.Text = "You have no files over " + StepNames[step] + " there. Choose a smaller size." + Personal.ClosedNote; }
+        var groups = found.Where(Fits).GroupBy(c => c.Group).ToList();
         foreach (var g in t.Sets ? groups.Take(t.Most) : groups)
         {
             var all = g.ToList(); var shown = t.Sets ? all : all.Take(t.Most).ToList(); var mine = new List<CheckBox>(); long sum = all.Sum(c => c.Bytes);
@@ -222,7 +239,7 @@ public partial class HomeView
         if (last != null) { last.Junk.RemoveAll(j => j.Bin); last.Junk.AddRange(Cleaner.RecycleBin()); }
         ShowFound(); // also says what is left
         Action<string> tellEnd = delegate(string t) { if (ok > 0) Offer.Make(t, "Open Recycle Bin", delegate { Open("shell:RecycleBinFolder"); }); else say(t); };
-        tellEnd((ok == picked.Count ? "Moved to the Recycle Bin." : ok + " of " + picked.Count + " were moved. The rest are still there.") + (changed > 0 ? " " + changed + " changed since Broom looked, so they were left alone." : "") + failed);
+        tellEnd((ok == picked.Count ? "Moved to the Recycle Bin." : ok + " of " + picked.Count + " were moved. The rest are still there, because they're in use or Windows had no permission to move them.") + (changed > 0 ? " " + changed + " changed since Broom looked, so they were left alone." : "") + failed);
     }
 
     // ---- the storage picture
@@ -233,7 +250,7 @@ public partial class HomeView
         tool = null; var d = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory)); long total = d.TotalSize, free = d.AvailableFreeSpace; var apps = store();
         var got = await Looking("Storage use", t => Personal.Use(Personal.OwnFolders(), apps, Probe.RecycleBinBytes(), total - free, d.Name, t));
         if (got == null) return;
-        pageNote.Text = Folders.Text(total - free) + " of " + Folders.Text(total) + " is used, and " + Folders.Text(free) + " is free.";
+        pageNote.Text = Folders.Text(total - free) + " of " + Folders.Text(total) + " is used, and " + Folders.Text(free) + " is free." + Personal.ClosedNote;
         got.Add(new Slice { Name = "Free", Colour = "Track", Bytes = free });
         var bar = new Grid { Height = 28, Margin = new Thickness(0, 8, 12, 14) }; AutomationProperties.SetName(bar, "Storage: " + string.Join(", ", got.Select(s => s.Name + " " + Folders.Text(s.Bytes))));
         foreach (var s in got.Where(x => x.Bytes > 0))

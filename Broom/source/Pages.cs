@@ -1,4 +1,4 @@
-// The pages This PC, Notices, Account, Settings and About.
+// The pages This Device, Notices, Account, Settings and About.
 // They only read what Windows already knows, and nothing is sent anywhere.
 using System;
 using System.Collections.Generic;
@@ -8,6 +8,7 @@ using System.Linq;
 using System.Management;
 using System.Security.Principal;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Automation;
@@ -88,7 +89,7 @@ public partial class PagesView
         var b = new Border { Width = 64, Height = 64, CornerRadius = new CornerRadius(32), BorderThickness = new Thickness(3), Child = t }; b.SetResourceReference(Border.BorderBrushProperty, "Bar"); return b;
     }
 
-    // ---- This PC
+    // ---- This Device
 
     static List<Dictionary<string, object>> Ask(string space, string from, params string[] what)
     {
@@ -109,13 +110,13 @@ public partial class PagesView
     static void ReadPc()
     {
         const string cim = @"root\cimv2"; var l = new List<string[]>(); Func<double, string> gb = b => (b / 1073741824.0).ToString("0") + " GB";
-        var pc = Ask(cim, "Win32_ComputerSystem", "Manufacturer", "Model").FirstOrDefault(); var os = Ask(cim, "Win32_OperatingSystem", "Caption", "OSArchitecture").FirstOrDefault();
-        string maker = Text(pc, "Manufacturer"), m = Text(pc, "Model"); model = m == "" ? "This laptop" : m.StartsWith(maker, StringComparison.OrdinalIgnoreCase) ? m : maker + " " + m;
+        var pc = Ask(cim, "Win32_ComputerSystem", "Manufacturer", "Model").FirstOrDefault(); var product = Ask(cim, "Win32_ComputerSystemProduct", "Version").FirstOrDefault(); var board = Ask(cim, "Win32_BaseBoard", "Manufacturer", "Product").FirstOrDefault(); var os = Ask(cim, "Win32_OperatingSystem", "Caption", "OSArchitecture").FirstOrDefault();
+        model = ThisPc.Model(Text(pc, "Manufacturer"), Text(pc, "Model"), Text(product, "Version"), Text(board, "Manufacturer"), Text(board, "Product"));
         string version = "", build = "";
         using (var k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion")) if (k != null) { version = (k.GetValue("DisplayVersion") ?? "").ToString(); build = k.GetValue("CurrentBuild") + "." + k.GetValue("UBR"); }
         system = Text(os, "Caption").Replace("Microsoft ", "") + (version == "" ? "" : ", version " + version);
 
-        var cpu = Ask(cim, "Win32_Processor", "Name", "NumberOfCores", "NumberOfLogicalProcessors").FirstOrDefault(); if (cpu != null) l.Add(new[] { "\uE950", "Processor", Text(cpu, "Name") + ", " + Text(cpu, "NumberOfCores") + " cores" });
+        var cpu = Ask(cim, "Win32_Processor", "Name", "NumberOfCores", "NumberOfLogicalProcessors").FirstOrDefault(); if (cpu != null) l.Add(new[] { "\uE950", "Processor", Text(cpu, "Name") + ", " + Text(cpu, "NumberOfCores") + (Text(cpu, "NumberOfCores") == "1" ? " core" : " cores") });
         var ram = Ask(cim, "Win32_PhysicalMemory", "Capacity", "Speed", "SMBIOSMemoryType");
         if (ram.Count > 0)
         {
@@ -131,20 +132,44 @@ public partial class PagesView
         l.Add(new[] { "\uECA5", "Windows", system + ", build " + build });
         var bios = Ask(cim, "Win32_BIOS", "SMBIOSBIOSVersion", "ReleaseDate").FirstOrDefault();
         if (bios != null) { string when = ""; try { when = ", " + ManagementDateTimeConverter.ToDateTime(bios["ReleaseDate"].ToString()).ToString("d MMM yyyy"); } catch { } l.Add(new[] { "\uE90F", "BIOS", Text(bios, "SMBIOSBIOSVersion") + when }); }
+        string whole = ThisPc.Model("", "", "", Text(board, "Manufacturer"), Text(board, "Product")); if (ThisPc.Desktop && whole != "" && whole != model) l.Add(new[] { "\uE964", "Main board", whole });
         facts = l;
+    }
+
+    // Read again each time, because people can rename their device and their account in Windows while Broom is open.
+    string names = "";
+    static string Names() { string next, now = ThisPc.Name(out next); return string.Join("\t", now, next, Person(), Photo()); }
+    public async void Renamed()
+    {
+        string page = shown; if (page != "Pc" && page != "Account") return; int mine = turn; string now = "";
+        try { now = await Task.Run(() => Names()); } catch { return; } if (mine == turn && now != names) Show(page);
+    }
+
+    static string Called { get { return model == "" ? "This Device" : model; } } // some makers give no name at all
+
+    async Task<bool> Facts()
+    {
+        int mine = turn; var wait = Note("Reading…"); box.Children.Add(wait);
+        try { names = await Task.Run(() => { if (facts == null) ReadPc(); return Names(); }); } catch (Exception e) { if (mine == turn) say("Broom couldn't read everything. Windows said: " + e.Message); }
+        if (mine != turn) return false; box.Children.Remove(wait); return facts != null;
+    }
+
+    void NameRow()
+    {
+        string next, now = ThisPc.Name(out next); Action open = delegate { try { Process.Start(new ProcessStartInfo("ms-settings:about") { UseShellExecute = true }); } catch { say("Windows didn't open it."); } };
+        Row("\uE8AC", "Device name", now + (next == "" ? "" : "\n" + next + " after a restart"), Small("Rename", "Rename this device in Windows' settings", open));
     }
 
     async void Pc()
     {
-        int mine = turn;
-        if (facts == null) { box.Children.Add(Note("Reading…")); try { await Task.Run(() => ReadPc()); } catch (Exception e) { if (mine == turn) say("Broom couldn't read everything. Windows said: " + e.Message); } if (mine != turn) return; box.Children.Clear(); }
-        if (facts == null) return;
-        Top(Round("\uE7F8"), model, system, Small("Copy details", "Copy details", delegate {
-            try { Clipboard.SetText(model + "\r\n" + string.Join("\r\n", facts.Select(f => f[1] + ": " + f[2]))); say("Copied. The serial number isn't included."); } catch { say("Windows didn't let Broom copy. Try again."); } }));
+        if (!await Facts()) return;
+        Top(Round(ThisPc.Icon), Called, system, Small("Copy details", "Copy details", delegate {
+            try { Clipboard.SetText(Called + "\r\n" + string.Join("\r\n", facts.Select(f => f[1] + ": " + f[2]))); say("Copied, without the serial number and the device name."); } catch { say("Windows didn't let Broom copy. Try again."); } }));
+        NameRow();
         foreach (var f in facts) Row(f[0], f[1], f[2], null);
         TextBlock serial = null; serial = Row("\uE8EC", "Serial number", "Hidden", Small("Show", "Show the serial number", delegate {
-            string s = Text(Ask(@"root\cimv2", "Win32_BIOS", "SerialNumber").FirstOrDefault(), "SerialNumber"); serial.Text = s == "" ? "See the bottom of the laptop" : s; }));
-        Head("More in Windows"); Link("\uE946", "Windows' own page about this PC", "", "ms-settings:about"); Link("\uE895", "Windows Update", "", "ms-settings:windowsupdate");
+            string s = Text(Ask(@"root\cimv2", "Win32_BIOS", "SerialNumber").FirstOrDefault(), "SerialNumber"); serial.Text = Regex.IsMatch(s, "^(System Serial Number|To be filled.*|Default string|0*)$", RegexOptions.IgnoreCase) ? "Not given by the maker" : s; }));
+        Head("More in Windows"); Link("\uE946", "Windows' own page about this device", "", "ms-settings:about"); Link("\uE895", "Windows Update", "", "ms-settings:windowsupdate");
     }
 
     // ---- Notices
@@ -167,7 +192,7 @@ public partial class PagesView
 
     void AskLook()
     {
-        ask("Look for news now?", "Broom compares with last time:\n•  new apps, and which company made them\n•  new apps that start with Windows\n•  free space and temporary files\n\nIt only looks. Nothing is changed, and nothing leaves the laptop.", "Look now", async delegate {
+        ask("Look for news now?", "Broom compares with last time:\n•  new apps, and which company made them\n•  new apps that start with Windows\n•  free space and temporary files\n\nIt only looks. Nothing is changed, and nothing leaves the device.", "Look now", async delegate {
             say("Looking…"); int n = 0; string bad = "";
             try { n = (await Task.Run(() => Notices.Look())).Count; } catch (Exception e) { bad = e.Message; }
             if (shown == "Notices") Show("Notices"); else Bell();
@@ -177,32 +202,50 @@ public partial class PagesView
 
     // ---- Account
 
-    void Account()
+    // The name and picture of the Windows account, as they are now.
+    static string Person()
     {
-        var me = WindowsIdentity.GetCurrent(); string name = Environment.UserName; UIElement picture = null;
-        bool online = false, admin = me.Claims.Any(c => c.Value == "S-1-5-32-544");
-        try { using (var k = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\Microsoft\IdentityCRL\UserExtendedProperties")) online = k != null && k.SubKeyCount > 0; } catch { }
 #if TEST
-        name = "Test user"; // pictures of the test copy show nobody's name or photo
+        return "Test user"; // pictures of the test copy show nobody's name or photo
 #else
-        try { string full = Text(Ask(@"root\cimv2", "Win32_UserAccount WHERE SID='" + me.User.Value + "'", "FullName").FirstOrDefault(), "FullName"); if (full != "") name = full; } catch { }
+        try { string full = Text(Ask(@"root\cimv2", "Win32_UserAccount WHERE SID='" + WindowsIdentity.GetCurrent().User.Value + "'", "FullName").FirstOrDefault(), "FullName"); if (full != "") return full; } catch { }
+        return Environment.UserName;
+#endif
+    }
+
+    static string Photo()
+    {
+#if !TEST
         try
         {
-            using (var k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\AccountPicture\Users\" + me.User.Value))
-            {
-                string file = k == null ? "" : (k.GetValue("Image192") ?? k.GetValue("Image96") ?? "").ToString();
-                if (file != "" && File.Exists(file))
-                {
-                    var b = new BitmapImage(); b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.UriSource = new Uri(file); b.EndInit();
-                    picture = new System.Windows.Shapes.Ellipse { Width = 64, Height = 64, Fill = new ImageBrush(b) { Stretch = Stretch.UniformToFill } };
-                }
-            }
+            using (var k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows\CurrentVersion\AccountPicture\Users\" + WindowsIdentity.GetCurrent().User.Value))
+            { string file = k == null ? "" : (k.GetValue("Image192") ?? k.GetValue("Image96") ?? "").ToString(); if (file != "" && File.Exists(file)) return file; }
         }
         catch { }
 #endif
-        Top(picture ?? Round("\uE77B"), name, online ? "Signed in to Windows with a Microsoft account" : "A local account, only on this laptop", null);
-        Row("\uE7EF", admin ? "Administrator" : "Standard user", admin ? "Can change the whole laptop" : "Big changes need an administrator's password", null);
+        return "";
+    }
+
+    async void Account()
+    {
+        if (!await Facts()) return;
+        var me = WindowsIdentity.GetCurrent(); string[] now = names.Split('\t'); string name = now[2], file = now[3]; UIElement picture = null;
+        bool online = false, admin = me.Claims.Any(c => c.Value == "S-1-5-32-544");
+        try { using (var k = Registry.CurrentUser.OpenSubKey(@"SOFTWARE\Microsoft\IdentityCRL\UserExtendedProperties")) online = k != null && k.SubKeyCount > 0; } catch { }
+        try
+        {
+            if (file != "")
+            {
+                var b = new BitmapImage(); b.BeginInit(); b.CacheOption = BitmapCacheOption.OnLoad; b.UriSource = new Uri(file); b.EndInit();
+                picture = new System.Windows.Shapes.Ellipse { Width = 64, Height = 64, Fill = new ImageBrush(b) { Stretch = Stretch.UniformToFill } };
+            }
+        }
+        catch { }
+        Top(picture ?? Round("\uE77B"), name, online ? "Signed in to Windows with a Microsoft account" : "A local account, only on this device", null);
+        Row("\uE7EF", admin ? "Administrator" : "Standard user", admin ? "Can change the whole device" : "Big changes need an administrator's password", null);
         Row("\uE72E", "Broom has no account of its own", "Nothing to sign in to", null);
+        Head("Your device"); NameRow(); Row(ThisPc.Icon, "Model", model == "" ? "Its maker gave it no name" : model, Small("See all", "See all details of this device", delegate { go("Pc"); }));
+        foreach (var f in facts.Where(x => x[1] == "Windows" || x[1] == "Processor" || x[1] == "RAM" || x[1] == "Graphics" || x[1] == "Storage")) Row(f[0], f[1], f[2], null);
         Head("Change it in Windows");
         Link("\uE77B", "Your info", "", "ms-settings:yourinfo"); Link("\uE8D7", "Sign-in options", "", "ms-settings:signinoptions"); Link("\uE715", "Email and accounts", "", "ms-settings:emailandaccounts"); Link("\uE716", "Other users", "", "ms-settings:otherusers");
     }
@@ -216,22 +259,57 @@ public partial class PagesView
         Switch("MotionSwitch", "\uE7AD", "Animations", SystemParameters.ClientAreaAnimation ? "" : "Off in Windows, so Broom keeps still too", Motion.Wanted, c => { Motion.Wanted = c.IsChecked == true; Prefs.Set("motion", Motion.Wanted ? "on" : "off"); });
         Switch("BigSwitch", "\uE8E9", "Bigger text", "Buttons and pictures grow too", Bigger.On, c => { Bigger.Set(win, c.IsChecked == true); Prefs.Set("bigger", Bigger.On ? "on" : "off"); });
         Head("Notifications");
-        Switch("TellSwitch", "\uE73E", "When a long task is done", "If another window is in front", Prefs.Get("tell", "on") == "on", c => Prefs.Set("tell", c.IsChecked == true ? "on" : "off"));
+        Switch("TellSwitch", "\uE73E", "When a long task is done", "If another window is in front", Prefs.Get("tell", "on") == "on", c => { Prefs.Set("tell", c.IsChecked == true ? "on" : "off"); if (c.IsChecked == true && Notices.Silent) Quiet("Broom tells you when a long task is done."); });
         Switch("DailySwitch", "\uEA8F", "Look once a day", "New apps, full storage, temporary files", Prefs.Get("daily", "off") == "on", AskDaily);
-        Link("\uE8BD", "Windows' notification settings", "If nothing appears, check here", "ms-settings:notifications");
+        Link("\uE8BD", "Windows' notification settings", Notices.Silent ? "Off in Windows now, so nothing from Broom appears" : "If nothing appears, check here", "ms-settings:notifications");
         Head("Cleaning");
         Switch("WeeklySwitch", "\uE787", "Weekly reminder", "Offers to clean when you open Broom", HomeView.AutoOn(), c => home.SetWeekly(c.IsChecked == true));
+        Head("Broom itself");
+        Row("\uE777", newer == null ? "Check for updates" : "Broom " + newer.Name + " is ready", newer == null ? "You have Broom " + SelfUpdate.Name + ". Broom asks GitHub, which sees your internet address" : "You have Broom " + SelfUpdate.Name, newer == null ? Small(seeking ? "Checking…" : "Check now", "Check for a new Broom", delegate { CheckSelf(false); }) : Small("See what's new", "See what's new in Broom " + newer.Name, delegate { AskSelf(); }), true);
+        Switch("SelfSwitch", "\uE916", "Check by itself", "Once a day, when you open Broom", Prefs.Get("selfcheck", "off") == "on", AskSelfDaily);
         Head("More");
         Row("\uE765", "Keyboard shortcuts", "Ctrl + F to search, F5 to refresh, Esc to go back", null);
+        Row("\uE72E", "Your permission", "Given. See what Broom may read and change", Small("See", "See or take back your permission", delegate { ask("What you allowed", Welcome.What, "Take it back", delegate { Welcome.TakeBack(); win.Close(); }); }), true);
         Row("\uE946", "About Broom", "", Small("Open", "About Broom", delegate { go("About"); }), true);
     }
+
+    // ---- newer versions of Broom itself
+
+    public Action<Release> Renew = delegate { }; Release newer; bool seeking;
+
+    // Quiet: by itself, so it only speaks up when there is something.
+    async void CheckSelf(bool quiet)
+    {
+        if (seeking) return; seeking = true; if (!quiet) { say("Asking GitHub…"); if (shown == "Settings") Show(shown); }
+        string bad = ""; try { newer = await Task.Run(() => SelfUpdate.Check()); } catch (Exception e) { bad = e.Message; }
+        seeking = false; if (shown == "Settings") { double at = Get<ScrollViewer>("More").VerticalOffset; Show(shown); Get<ScrollViewer>("More").ScrollToVerticalOffset(at); }
+        if (quiet) { if (bad == "") Prefs.Set("selfchecked", DateTime.Now.ToString("yyyy-MM-dd")); if (newer != null) Offer.Make("Broom " + newer.Name + " is ready.", "See what's new", AskSelf); return; }
+        if (bad != "") say(bad); else if (newer == null) say("You have the newest Broom, version " + SelfUpdate.Name + "."); else { say(""); AskSelf(); }
+    }
+
+    public void CheckDaily() { if (Prefs.Get("selfcheck", "off") == "on" && Prefs.Get("selfchecked", "") != DateTime.Now.ToString("yyyy-MM-dd")) CheckSelf(true); }
+
+    void AskSelf()
+    {
+        if (asking || installing != "") { say("Broom is still busy with your apps. Try again when it's done."); return; }
+        var r = newer; ask("Broom " + r.Name + " is here", (r.News == "" ? "" : "New in " + r.Name + ":\n" + r.News + "\n\n") + "Broom downloads " + (r.Bytes > 0 ? Folders.Text(r.Bytes) + " " : "") + "from GitHub, closes and opens again. Your settings and history stay. If the new version doesn't open, this one comes back.", "Update", delegate { Renew(r); });
+    }
+
+    void AskSelfDaily(CheckBox c)
+    {
+        if (c.IsChecked != true) { Prefs.Set("selfcheck", "off"); return; }
+        Put(c, false); ask("Check for a new Broom by itself?", "Once a day, when you open Broom, it asks GitHub for the newest version. GitHub sees your internet address then, like any website you visit. The maker of Broom gets nothing.\n\nBroom only tells you. It installs nothing before you say yes.", "Turn on", delegate { Prefs.Set("selfcheck", "on"); Put(c, true); CheckDaily(); });
+    }
+
+    // Broom may not turn that switch on, so it says where it is.
+    void Quiet(string done) { Offer.Make(done + " But notifications are off in Windows, so you won't see any.", "Allow in Windows", delegate { try { Process.Start(new ProcessStartInfo("ms-settings:notifications") { UseShellExecute = true }); } catch { say("Windows didn't open it."); } }); }
 
     void AskDaily(CheckBox c)
     {
         bool on = c.IsChecked == true; Put(c, !on); // the switch moves when it's really done
-        Action set = async delegate { string bad = await Task.Run(() => Notices.SetDaily(on)); Put(c, Prefs.Get("daily", "off") == "on"); say(bad != "" ? "Windows didn't allow it: " + bad : on ? "Broom looks once a day, at about 19:00." : "The daily look is off, and its task is gone."); };
+        Action set = async delegate { string bad = await Task.Run(() => Notices.SetDaily(on)); Put(c, Prefs.Get("daily", "off") == "on"); if (bad == "" && on && Notices.Silent) Quiet("Broom looks once a day, at about 19:00."); else say(bad != "" ? "Windows didn't allow it: " + bad : on ? "Broom looks once a day, at about 19:00." : "The daily look is off, and its task is gone."); };
         if (!on) { set(); return; }
-        ask("Let Broom look once a day?", "Windows starts Broom at about 19:00, without a window, for a few seconds.\n\nIt looks for new apps, new startup apps, little free space and many temporary files. You get a notification only when there's something new.\n\nIt never cleans or changes anything, and nothing leaves the laptop.", "Turn on", set);
+        ask("Let Broom look once a day?", "Windows starts Broom at about 19:00, without a window, for a few seconds.\n\nIt looks for new apps, new startup apps, little free space and many temporary files. You get a notification only when there's something new.\n\nIt never cleans or changes anything, and nothing leaves the device.", "Turn on", set);
     }
 
     // ---- About
@@ -239,7 +317,7 @@ public partial class PagesView
     void About()
     {
         var face = (UIElement)System.Windows.Markup.XamlReader.Parse(System.Windows.Markup.XamlWriter.Save(Get<Canvas>("Cat"))); face.RenderTransform = null; var cat = new Viewbox { Width = 72, Height = 72, Child = face };
-        Version v = typeof(PagesView).Assembly.GetName().Version; Top(cat, "Broom " + v.Major + "." + v.Minor, "A small broom for your laptop", Small("Back", "Back to settings", delegate { Back(); }));
+        Version v = typeof(PagesView).Assembly.GetName().Version; Top(cat, "Broom " + v.Major + "." + v.Minor + (v.Build > 0 ? "." + v.Build : ""), "A small broom for your device", Small("Back", "Back to settings", delegate { Back(); }));
         var love = new StackPanel { Orientation = Orientation.Horizontal }; love.Children.Add(new TextBlock { Text = "Developed by Markus with love", FontSize = 16, FontWeight = FontWeights.SemiBold }); love.Children.Add(Colours.Paint(new TextBlock { Text = "\uEB52", FontFamily = (FontFamily)win.FindResource("Symbols"), FontSize = 16, Margin = new Thickness(9, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center }, "Accent"));
         box.Children.Add(new Border { Style = (Style)win.FindResource("Card"), Child = love });
         Head("What you can count on");
@@ -247,12 +325,10 @@ public partial class PagesView
         Row("\uE72E", "Broom sends nothing about you", "No ads, no tracking, no passwords read", null);
         Row("\uE74D", "Your own files go to the Recycle Bin", "Temporary files are deleted right away", null);
         Head("New in this version");
-        Row("\uE7C9", "Click anywhere on a row", "Not only its button or switch", null);
-        Row("\uE7E8", "Startup shows first what you can turn off", "", null);
-        Row("\uE72B", "Back takes you where you were", "Esc, Alt + Left, or the back button of a mouse", null);
-        Row("\uE7A7", "Undo after a startup change", "", null);
-        Row("\uE8E9", "Bigger text, in Settings", "", null);
-        Row("\uE73A", "Tick the safe ones, in Storage", "Everything but the Recycle Bin", null);
+        Row("\uE7F8", "For laptops and desktops of any maker", "Windows 10 and 11. Their own tools and drivers are protected", null);
+        Row("\uE72E", "Asks for your permission first", "Before it reads anything, and in Windows when a step needs it", null);
+        Row("\uE777", "Updates itself, if you want", "Check for a new Broom in Settings", null);
+        Row("\uE8AC", "This Device shows your real details", "Name, model or main board, and parts", null);
         Head("Thanks to"); Row("\uE8D2", "Quicksand, the font by Andrew Paglinawan", "Layout inspired by Microsoft PC Manager, not made by Microsoft", null);
     }
 }

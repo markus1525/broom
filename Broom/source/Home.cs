@@ -178,7 +178,8 @@ public partial class HomeView
         title = Get<TextBlock>("HomeTitle"); note = Get<TextBlock>("HomeNote"); pageTitle = Get<TextBlock>("PageTitle"); pageNote = Get<TextBlock>("PageNote"); tipTitle = Get<TextBlock>("TipTitle"); tipNote = Get<TextBlock>("TipNote"); tipRows = Get<StackPanel>("TipRows");
         rows = Get<StackPanel>("PageRows"); main = Get<StackPanel>("HomeMain"); page = Get<StackPanel>("HomePage"); again = Get<Button>("ScanAgain");
         homeBar = Get<ProgressBar>("CheckBar"); checkTitle = Get<TextBlock>("CheckTitle"); checkNote = Get<TextBlock>("CheckNote"); scene = new Scene(w, Get<Viewbox>("SceneBox"));
-        SetUpCheck(); var cat = Get<Canvas>("Cat"); Canvas.SetLeft(cat, 89); Canvas.SetTop(cat, 60); cat.RenderTransform = new ScaleTransform(0.5, 0.5); pageBar = Get<ProgressBar>("PageBar");
+        if (ThisPc.Desktop) { Get<RadioButton>("TabPc").Tag = ThisPc.Icon; Get<Canvas>("DrawnLaptop").Visibility = Visibility.Collapsed; Get<Canvas>("DrawnDesk").Visibility = Visibility.Visible; }
+        SetUpCheck(); var cat = Get<Canvas>("Cat"); Canvas.SetLeft(cat, 89); Canvas.SetTop(cat, ThisPc.Desktop ? 53 : 60); cat.RenderTransform = new ScaleTransform(0.5, 0.5); pageBar = Get<ProgressBar>("PageBar");
         again.Click += delegate { AskScan(""); };
         Get<Button>("TipBack").Click += delegate { Back(); }; Get<Button>("PageBack").Click += delegate { BackFiles(); }; SetUpPicks(); Tiles(); SetUpFind(); LastCheck();
     }
@@ -221,11 +222,12 @@ public partial class HomeView
     public void AskScan(string then)
     {
         if (busy) { Wait(); return; }
-        ask("Start a health check?", "Broom looks at:\n•  RAM and processor use, and apps that are stuck\n•  battery health, power mode and slowdowns from heat\n•  apps that start with Windows\n•  free space, and the size of temporary files, crash reports and browser caches\n\nIt only looks. Nothing is changed, and nothing leaves the laptop.",
+        ask("Start a health check?", "Broom looks at:\n•  RAM and processor use, and apps that are stuck\n•  " + (ThisPc.Desktop ? "" : "battery health, ") + "power mode and slowdowns from heat\n•  apps that start with Windows\n•  free space, and the size of temporary files, crash reports and browser caches\n\nIt only looks. Nothing is changed, and nothing leaves the device.",
             "Start check", delegate { Start(then, null); });
     }
 
     // F5 on the Storage page: the list that is open is made again, instead of being thrown away.
+    public bool Occupied { get { return busy; } }
     public void Again() { if (clean != "Tool" || busy || listed != null) AskScan("Storage"); else if (tool == null) AskUse(); else AskTool(tool); }
 
     // Once each time Broom opens, and only when the weekly reminder is on and due.
@@ -243,7 +245,7 @@ public partial class HomeView
         busy = true; cancel = false; rows.IsEnabled = false; Running("Checking…"); string failed = ""; bool show = !quiet && Get<RadioButton>("TabHome").IsChecked == true, stopped = false; Scan got = null; var began = DateTime.Now;
         var tell = new Progress<Step>(p => {
             if (!busy) return;
-            homeBar.Value = p.Percent; Running("Checking… " + p.Percent.ToString("0") + "%"); checkTitle.Text = "Checking the laptop… " + p.Percent.ToString("0") + "%";
+            homeBar.Value = p.Percent; Running("Checking… " + p.Percent.ToString("0") + "%"); checkTitle.Text = "Checking the device… " + p.Percent.ToString("0") + "%";
             if (show) { if (p.Value == null) { checkNote.Text = "Looking at " + p.Text; scene.Look(p.Key); } else { scene.Found(p.Key, p.Value, p.Level); Tell(p.Key, p.Value, p.Level); } }
             if (clean == "Storage") { pageBar.Visibility = Visibility.Visible; pageBar.Value = p.Percent; pageNote.Text = "Scanning… " + p.Percent.ToString("0") + "%. " + p.Text; }
         }) as IProgress<Step>;
@@ -276,7 +278,7 @@ public partial class HomeView
     void SetUpCheck()
     {
         var grid = Get<System.Windows.Controls.Primitives.UniformGrid>("CheckRows");
-        foreach (var x in new[] { new[] { "Slow", "\uEC4A", "Speed" }, new[] { "Storage", "\uEDA2", "Storage" }, new[] { "Start", "\uE7E8", "Startup" }, new[] { "Fan", "\uECAD", "Heat" }, new[] { "Battery", "\uE83F", "Battery" }, new[] { "Junk", "\uEA99", "Temporary files" } })
+        foreach (var x in new[] { new[] { "Slow", "\uEC4A", "Speed" }, new[] { "Storage", "\uEDA2", "Storage" }, new[] { "Start", "\uE7E8", "Startup" }, new[] { "Fan", "\uECAD", "Heat" }, ThisPc.Desktop ? new[] { "Battery", "\uE945", "Power" } : new[] { "Battery", "\uE83F", "Battery" }, new[] { "Junk", "\uEA99", "Temporary files" } })
         {
             string key = x[0]; var d = new DockPanel(); var mark = new TextBlock { FontFamily = (FontFamily)win.FindResource("Symbols"), FontSize = 16, VerticalAlignment = VerticalAlignment.Center }; DockPanel.SetDock(mark, Dock.Right); d.Children.Add(mark);
             d.Children.Add(new TextBlock { Text = x[1], Style = (Style)win.FindResource("RowIcon"), FontSize = 20, Width = 32 }); d.Children.Add(new TextBlock { Text = x[2], FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center });
@@ -294,7 +296,7 @@ public partial class HomeView
 
     void Picture(bool on)
     {
-        Checking = on; if (on) { foreach (var r in results) { Tell(r.Key, "", 0); ((TextBlock)((DockPanel)r.Value.Content).Children[0]).Text = ""; r.Value.IsEnabled = false; } homeBar.Value = 0; homeBar.Visibility = Visibility.Visible; checkTitle.Text = "Checking the laptop…"; checkNote.Text = ""; Get<Button>("CheckStop").Content = "Cancel"; scene.Begin(); }
+        Checking = on; if (on) { foreach (var r in results) { Tell(r.Key, "", 0); ((TextBlock)((DockPanel)r.Value.Content).Children[0]).Text = ""; r.Value.IsEnabled = false; } homeBar.Value = 0; homeBar.Visibility = Visibility.Visible; checkTitle.Text = "Checking the device…"; checkNote.Text = ""; Get<Button>("CheckStop").Content = "Cancel"; scene.Begin(); }
         bool home = Get<RadioButton>("TabHome").IsChecked == true; Get<Grid>("Check").Visibility = home && on ? Visibility.Visible : Visibility.Collapsed; Get<ScrollViewer>("Home").Visibility = home && !on ? Visibility.Visible : Visibility.Collapsed;
         if (home) { if (on) Motion.Enter(Get<Grid>("Check")); else { say(""); Motion.Enter(Get<ScrollViewer>("Home")); } }
         if (on) { open = ""; page.Visibility = Visibility.Collapsed; main.Visibility = Visibility.Visible; Get<Button>("CheckStop").Focus(); }
@@ -316,7 +318,7 @@ public partial class HomeView
         Probe.Read(); System.Threading.Thread.Sleep(1200); s.Snap = Probe.Read(); // processor use needs two readings
         AppIcons.Fill(s.Snap.Apps, apps);
 #if TEST
-        if (File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "full.txt"))) { double part; s.Snap.UsedGb = (double.TryParse(File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "full.txt")).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out part) ? part : 0.92) * s.Snap.TotalGb; } // how a full laptop looks
+        if (File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "full.txt"))) { double part; s.Snap.UsedGb = (double.TryParse(File.ReadAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "full.txt")).Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out part) ? part : 0.92) * s.Snap.TotalGb; } // how a full PC looks
 #endif
         s.RamPct = 100 * s.Snap.UsedGb / s.Snap.TotalGb; s.Days = (int)(GetTickCount64() / 86400000);
         foreach (var w in AppWindows.Visible()) if (w.Value.Any(IsHungAppWindow)) { var a = s.Snap.Apps.FirstOrDefault(x => x.Pids.Contains(w.Key)); if (a != null) s.Stuck.Add(a); }
@@ -333,26 +335,30 @@ public partial class HomeView
         start("Fan", "slowdowns from heat"); s.Slowdowns = Probe.Slowdowns();
         found("Fan", 65, s.Slowdowns > 0 ? "It slowed down" : "Normal", s.Slowdowns > 0 ? 1 : 0);
 
-        start("Battery", "the battery and power mode"); s.Mode = Probe.PowerMode(); s.Battery = global::Battery.Read();
-        found("Battery", 80, s.Health < 0 ? "No details" : s.Health.ToString("0") + "% health", s.BatteryLevel);
+        start("Battery", ThisPc.Desktop ? "the power mode" : "the battery and power mode"); s.Mode = Probe.PowerMode(); s.Battery = ThisPc.Desktop ? null : global::Battery.Read();
+        found("Battery", 80, ThisPc.Desktop ? Power(s.Mode) : s.Health < 0 ? "No details" : s.Health.ToString("0") + "% health", s.BatteryLevel);
 
         start("Junk", "temporary files and caches"); s.Junk = Cleaner.Scan();
         found("Junk", 100, s.JunkBytes > 0 ? Folders.Text(s.JunkBytes) : "Clean", s.JunkBytes > 1073741824 ? 1 : 0);
         return s;
     }
+
+    // The power mode in one or two words, for a PC without a battery.
+    static string Power(string mode) { return mode == "Best power efficiency" ? "Quiet mode" : mode.EndsWith("performance") ? "Fast" : mode == "" ? "Normal" : mode; }
+
     void Summary()
     {
         var s = last;
         bool lot = s.JunkBytes > 1073741824; int slow = SlowList().Max(f => f.Level), full = Math.Max(s.FreeLevel, lot ? 1 : 0), hot = FanList().Max(f => f.Level), weak = s.BatteryLevel;
         int n = new[] { slow, full, hot, weak }.Count(x => x > 0), worst = new[] { slow, full, hot, weak }.Max();
         Get<TextBlock>("HomeIcon").Text = Colours.Sign(worst); Colours.Paint(Get<TextBlock>("HomeIcon"), Colours.Of(worst)); Get<System.Windows.Shapes.Path>("HomeRing").SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, Colours.Of(worst));
-        title.Text = n == 0 ? "The laptop looks fine" : n == 1 ? "One thing needs a look" : n + " things need a look";
+        title.Text = n == 0 ? "The device looks fine" : n == 1 ? "One thing needs a look" : n + " things need a look";
         needs = n; scanned = DateTime.Now.ToString("HH:mm"); note.Text = "Checked at " + scanned; Prefs.Set("checked", DateTime.Now.ToString("s") + "|" + title.Text);
         Card("Slow", slow, slow > 0 ? "Needs a look" : "Normal, RAM " + s.RamPct.ToString("0") + "%");
         Final("Slow", slow, slow > 0 ? "Needs a look" : "RAM " + s.RamPct.ToString("0") + "%"); Final("Fan", hot, s.Slowdowns > 0 ? "It slowed down" : hot > 0 ? "Busy app" : "Normal"); Final("Junk", lot ? 1 : 0, s.JunkBytes > 0 ? Folders.Text(s.JunkBytes) : "Clean");
         Card("Storage", full, s.FreePct < 15 ? "Low, " + s.FreeGb.ToString("0") + " GB free" : lot ? "Can clean " + Folders.Text(s.JunkBytes) : "Plenty, " + s.FreeGb.ToString("0") + " GB free");
         Card("Fan", hot, hot > 0 ? "Needs a look" : "Normal");
-        Card("Battery", weak, s.Health < 0 ? "No details" : (weak > 0 ? "Low, " : s.Health >= 80 ? "Good, " : "Normal, ") + s.Health.ToString("0") + "% health");
+        Card("Battery", weak, ThisPc.Desktop ? Power(s.Mode) : s.Health < 0 ? "No details" : (weak > 0 ? "Low, " : s.Health >= 80 ? "Good, " : "Normal, ") + s.Health.ToString("0") + "% health");
 
         lines["Junk"].Text = s.JunkBytes > 0 ? Folders.Text(s.JunkBytes) : "Clean";
         lines["Start"].Text = s.StartOn + " on";
@@ -394,7 +400,7 @@ public partial class HomeView
         else if (Busy(25).Count == 0) l.Add(new Finding { Symbol = "\uE9D9", Title = "The processor is fine (" + cpu.ToString("0") + "% busy)", Note = "No app is holding it up. Short jumps are normal, such as when an app opens.", Fact = true });
         if (s.Days >= 7) l.Add(new Finding { Symbol = "\uE72C", Title = "It hasn't been restarted for " + s.Days + " days", Note = "A restart clears out what piled up. Choose Restart, not Shut down.", Bad = true });
         if (s.FreePct < 15) l.Add(new Finding { Symbol = "\uEDA2", Title = "Storage is nearly full", Note = "Windows needs some free space", Button = "Clean up", Bad = true, Serious = s.FreeLevel == 2, Go = GoStorage });
-        if (s.Mode == "Best power efficiency") l.Add(Link("\uE945", "Power mode saves energy", "Quieter and longer battery, but apps run a bit slower. Choose Balanced for more speed.", "Change", "ms-settings:powersleep", false));
+        if (s.Mode == "Best power efficiency") l.Add(Link("\uE945", "Power mode saves energy", ThisPc.Desktop ? "Quieter, but apps run a bit slower. Choose Balanced for more speed." : "Quieter and longer battery, but apps run a bit slower. Choose Balanced for more speed.", "Change", "ms-settings:powersleep", false));
         l.Add(new Finding { Symbol = "\uE768", Title = s.StartOn + " apps start with Windows", Note = "They open by themselves and use some RAM all day. Turn off the ones you don't need right away.", Button = "Change", Go = delegate { go("Start"); } });
         return l.OrderByDescending(f => f.Level).ToList();
     }
@@ -402,18 +408,25 @@ public partial class HomeView
     List<Finding> FanList()
     {
         var s = last; var l = new List<Finding>();
-        if (s.Slowdowns > 0) l.Add(Link("\uECAD", "It slowed itself down in " + s.Slowdowns + (s.Slowdowns == 1 ? " hour" : " hours") + " of the last 14 days", "Use HP's own charger. If it goes on, run HP Support Assistant.", "", "", true));
+        if (s.Slowdowns > 0) l.Add(Link("\uECAD", "It slowed itself down in " + s.Slowdowns + (s.Slowdowns == 1 ? " hour" : " hours") + " of the last 14 days", ThisPc.HeatTip(), "", "", true));
         foreach (var a in Busy(15)) l.Add(Closer(a, a.Cpu.ToString("0") + "% of the processor", true));
         if (l.Count == 0) l.Add(new Finding { Symbol = "\uE73E", Title = "Nothing is heating it up right now", Note = "The processor is " + Math.Max(0, s.Snap.Cpu).ToString("0") + "% busy. The fan gets louder when it works hard, such as in video calls, games and updates. That's normal.", Fact = true });
-        if (s.Slowdowns == 0) l.Add(new Finding { Symbol = "\uECAD", Title = "No slowdowns from heat found", Note = "A laptop that gets too hot slows itself down to cool off. Windows noted none in the last 14 days.", Fact = true });
+        if (s.Slowdowns == 0) l.Add(new Finding { Symbol = "\uECAD", Title = "No slowdowns from heat found", Note = "A device that gets too hot slows itself down to cool off. Windows noted none in the last 14 days.", Fact = true });
         l.Add(PowerRow("Less heat and noise, but apps run a bit slower."));
-        l.Add(new Finding { Title = "Give it air", Note = "Not on a bed or pillow, and keep the vents clear. Apps can't control this laptop's fan." });
+        l.Add(new Finding { Title = "Give it air", Note = ThisPc.AirTip() });
         return l.OrderByDescending(f => f.Level).ToList();
     }
 
     List<Finding> BatteryList()
     {
         var s = last; var l = new List<Finding>();
+        if (ThisPc.Desktop)
+        {
+            l.Add(new Finding { Symbol = "\uE945", Title = "This device has no battery", Note = "It runs on power from the wall, so there is no battery to check. Save your work often, because it's gone if the power goes out.", Fact = true });
+            l.Add(PowerRow("Less heat and noise, but apps run a bit slower."));
+            l.Add(Link("\uE7E8", "Screen and sleep", "Choose when the screen turns off and when the device goes to sleep. That saves the most power.", "Open", "ms-settings:powersleep", false));
+            return l;
+        }
         if (s.Health >= 0) l.Add(new Finding { Symbol = "\uE95E", Title = "The battery holds " + s.Health.ToString("0") + "% of what it did when new", Note = (s.Health >= 80 ? "Normal. " : "") + Battery.Explain(s.Battery, s.Health), Bad = s.Health < 60, Serious = s.BatteryLevel == 2, Fact = true });
         foreach (var a in Busy(5)) l.Add(Closer(a, a.Cpu.ToString("0") + "% of the processor", a.Cpu >= 25));
         l.Add(PowerRow("The battery lasts longer, but apps run a bit slower."));
@@ -425,7 +438,7 @@ public partial class HomeView
     Finding PowerRow(string why)
     {
         bool quiet = IsQuiet;
-        return new Finding { Symbol = "\uE708", Title = quiet ? "Quiet mode is on" : "Quiet mode", Note = quiet ? "The laptop uses less power, so it stays cooler and lasts longer, but apps run a bit slower." : why, Button = quiet ? "Back to Balanced" : "Turn on", Go = delegate {
+        return new Finding { Symbol = "\uE708", Title = quiet ? "Quiet mode is on" : "Quiet mode", Note = quiet ? "The device uses less power, so it stays cooler" + (ThisPc.Desktop ? "" : " and lasts longer") + ", but apps run a bit slower." : why, Button = quiet ? "Back to Balanced" : "Turn on", Go = delegate {
             SetQuiet(!quiet); Show(open);
         } };
     }
@@ -435,7 +448,7 @@ public partial class HomeView
     {
         open = name; Get<ScrollViewer>("Home").ScrollToTop(); main.Visibility = Visibility.Collapsed; page.Visibility = Visibility.Visible; tipRows.Children.Clear();
         var list = name == "Slow" ? SlowList() : name == "Fan" ? FanList() : BatteryList(); int bad = list.Count(f => f.Bad);
-        tipTitle.Text = name == "Slow" ? "Speed" : name == "Fan" ? "Heat or a loud fan" : "Battery"; tipNote.Text = (bad == 0 ? "Looks normal." : bad == 1 ? "One thing needs a look. It comes first." : bad + " things need a look. They come first.") + " Checked at " + scanned + ".";
+        tipTitle.Text = name == "Slow" ? "Speed" : name == "Fan" ? "Heat or a loud fan" : ThisPc.Desktop ? "Power" : "Battery"; tipNote.Text = (bad == 0 && name == "Battery" && ThisPc.Desktop ? "Power mode: " + Power(last.Mode) + "." : bad == 0 ? "Looks normal." : bad == 1 ? "One thing needs a look. It comes first." : bad + " things need a look. They come first.") + " Checked at " + scanned + ".";
         foreach (bool fact in new[] { true, false })
         {
             var part = list.Where(f => (f.Fact || f.Bad) == fact).ToList(); if (part.Count == 0) continue;
@@ -541,7 +554,7 @@ public partial class HomeView
     {
         if (busy) return;
         string done; var began = DateTime.Now; var tell = Working("Cleaning…");
-        try { long got = await Task.Run(() => Cleaner.Clean(picked, tell)); SaveAuto(AutoOn(), DateTime.Now); done = "Cleaned " + Folders.Text(got) + ". Files that were in use were left alone."; }
+        try { long got = await Task.Run(() => Cleaner.Clean(picked, tell)); SaveAuto(AutoOn(), DateTime.Now); done = "Cleaned " + Folders.Text(got) + ". Files that are in use, or that Windows keeps closed, were left alone."; }
         catch (Exception e) { done = "Cleaning stopped. Windows said: " + e.Message; }
         chosen.Clear(); Finished(); say(done); Told("Cleaning is done", done, "Storage", began); Start("", null, true);
     }

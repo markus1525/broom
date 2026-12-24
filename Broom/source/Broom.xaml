@@ -237,7 +237,7 @@
           <RadioButton x:Name="TabStart" GroupName="Tabs" Style="{StaticResource Nav}" Tag="&#xE7E8;" Content="Startup"/>
           <RadioButton x:Name="TabHealth" GroupName="Tabs" Style="{StaticResource Nav}" Tag="&#xE95E;" Content="Health"/>
           <RadioButton x:Name="TabHistory" GroupName="Tabs" Style="{StaticResource Nav}" Tag="&#xE81C;" Content="History"/>
-          <RadioButton x:Name="TabPc" GroupName="Tabs" Style="{StaticResource Nav}" Tag="&#xE7F8;" Content="This PC"/>
+          <RadioButton x:Name="TabPc" GroupName="Tabs" Style="{StaticResource Nav}" Tag="&#xE7F8;" Content="This Device"/>
         </StackPanel></ScrollViewer>
       </DockPanel>
 
@@ -339,15 +339,27 @@
                   <Ellipse x:Name="Moon" Canvas.Left="140" Canvas.Top="14" Width="30" Height="30" Fill="{DynamicResource Main}"/>
                   <Path Fill="{DynamicResource Soft}" Data="M30,24 L31.5,28.5 L36,30 L31.5,31.5 L30,36 L28.5,31.5 L24,30 L28.5,28.5 Z M96,12 L97,15 L100,16 L97,17 L96,20 L95,17 L92,16 L95,15 Z M186,48 L187,51 L190,52 L187,53 L186,56 L185,53 L182,52 L185,51 Z"/>
                   <Path Fill="{DynamicResource BoardTop}" Data="M0,120 C40,84 78,92 112,100 C150,72 190,82 230,96 L230,120 Z"/>
-                  <Path Fill="{DynamicResource IsoRight}" Data="M58,104 L66,58 C66.5,55 68,54 71,54 L139,54 C142,54 143.5,55 144,58 L152,104 Z"/>
-                  <Path Fill="{DynamicResource Back}" Data="M69,98 L75,61 L135,61 L141,98 Z"/>
+                  <Canvas x:Name="DrawnLaptop">
+                    <Path Fill="{DynamicResource IsoRight}" Data="M58,104 L66,58 C66.5,55 68,54 71,54 L139,54 C142,54 143.5,55 144,58 L152,104 Z"/>
+                    <Path Fill="{DynamicResource Back}" Data="M69,98 L75,61 L135,61 L141,98 Z"/>
+                    <Rectangle Canvas.Left="50" Canvas.Top="103" Width="110" Height="7" RadiusX="3.5" RadiusY="3.5" Fill="{DynamicResource IsoTop}"/>
+                  </Canvas>
+                  <Canvas x:Name="DrawnDesk" Visibility="Collapsed">
+                    <Rectangle Canvas.Left="61" Canvas.Top="46" Width="88" Height="50" RadiusX="5" RadiusY="5" Fill="{DynamicResource IsoRight}"/>
+                    <Rectangle Canvas.Left="66" Canvas.Top="51" Width="78" Height="40" RadiusX="2" RadiusY="2" Fill="{DynamicResource Back}"/>
+                    <Rectangle Canvas.Left="100" Canvas.Top="96" Width="10" Height="9" Fill="{DynamicResource IsoRight}"/>
+                    <Rectangle Canvas.Left="84" Canvas.Top="103" Width="42" Height="7" RadiusX="3.5" RadiusY="3.5" Fill="{DynamicResource IsoTop}"/>
+                    <Rectangle Canvas.Left="158" Canvas.Top="52" Width="28" Height="58" RadiusX="4" RadiusY="4" Fill="{DynamicResource IsoRight}"/>
+                    <Rectangle Canvas.Left="163" Canvas.Top="58" Width="18" Height="4" RadiusX="2" RadiusY="2" Fill="{DynamicResource Back}"/>
+                    <Ellipse Canvas.Left="164" Canvas.Top="84" Width="16" Height="16" Fill="{DynamicResource Back}"/>
+                    <Ellipse Canvas.Left="169" Canvas.Top="89" Width="6" Height="6" Fill="{DynamicResource Main}"/>
+                  </Canvas>
                   <Canvas x:Name="Cat" Width="64" Height="64">
                     <Path Fill="{DynamicResource Face}" Data="M10,30 L13,6 L28,18 L36,18 L51,6 L54,30 C56,48 46,58 32,58 C18,58 8,48 10,30 Z"/>
                     <Ellipse Canvas.Left="18" Canvas.Top="29" Width="9" Height="12" Fill="{DynamicResource Eyes}"/>
                     <Ellipse Canvas.Left="37" Canvas.Top="29" Width="9" Height="12" Fill="{DynamicResource Eyes}"/>
                     <Path Fill="#FF8782" Data="M29,44 L35,44 L32,48 Z"/>
                   </Canvas>
-                  <Rectangle Canvas.Left="50" Canvas.Top="103" Width="110" Height="7" RadiusX="3.5" RadiusY="3.5" Fill="{DynamicResource IsoTop}"/>
                 </Canvas>
                 <DockPanel Margin="20,18,215,18">
                   <Grid Width="66" Height="66" Margin="0,0,18,0" VerticalAlignment="Center">
@@ -426,7 +438,7 @@
                 <TextBlock x:Name="WeekHint" Style="{StaticResource Note}" Margin="0,4,0,6"/>
                 <StackPanel x:Name="WeekApps"/>
               </StackPanel></Border>
-              <Border Style="{StaticResource Card}"><StackPanel>
+              <Border x:Name="BatCard" Style="{StaticResource Card}"><StackPanel>
                 <DockPanel><TextBlock x:Name="BatText" DockPanel.Dock="Right" Text="Checking…" FontWeight="SemiBold" VerticalAlignment="Center"/><TextBlock Text="Battery health" Style="{StaticResource CardTitle}"/></DockPanel>
                 <ProgressBar x:Name="BatBar" AutomationProperties.Name="Battery health compared with new"/>
                 <TextBlock x:Name="BatHint" Style="{StaticResource Note}"/>

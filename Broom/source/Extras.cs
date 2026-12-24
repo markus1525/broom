@@ -7,6 +7,7 @@ using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
@@ -280,6 +281,9 @@ public static class Battery
     // Charge right now, or -1.
     public static int Percent() { Status s; return GetSystemPowerStatus(out s) && s.percent <= 100 ? s.percent : -1; }
 
+    // True when Windows says there is no battery (flag 128). "Unknown" (255) doesn't count.
+    public static bool None() { Status s; return GetSystemPowerStatus(out s) && s.flag == 128; }
+
     static BatteryInfo known;
 
     // From Windows' own battery report. Asked once each time Broom runs, because it changes very slowly.
@@ -309,10 +313,10 @@ public static class Battery
     public static string Explain(BatteryInfo b, double health)
     {
         string s = "Holds about " + (b.Full / 1000).ToString("0.0") + " of " + (b.Design / 1000).ToString("0.0") + " Wh. ";
-        if (health < 60) return s + "That's low. HP can replace it.";
-        if (health < 80) return s + "Normal after a few years. If the laptop is under a year old, ask HP.";
+        if (health < 60) return s + "That's low. " + (ThisPc.Maker == "" ? "The device's maker" : ThisPc.Maker) + " can replace it.";
+        if (health < 80) return s + "Normal after a few years. If the device is under a year old, ask " + ThisPc.Who() + ".";
         if (health < 100 && b.Cycles > 0 && b.Cycles <= 20) s += "Hardly used, so this isn't wear. ";
-        return s + "A few percent under 100% is common for a new battery. Ask HP if it falls below 80% in the first year.";
+        return s + "A few percent under 100% is common for a new battery. Ask " + ThisPc.Who() + " if it falls below 80% in the first year.";
     }
 
     static double Number(XmlNode n, string name)
@@ -320,6 +324,91 @@ public static class Battery
         var c = n.SelectSingleNode("*[local-name()='" + name + "']"); double v;
         return c != null && double.TryParse(c.InnerText, NumberStyles.Any, CultureInfo.InvariantCulture, out v) ? v : 0;
     }
+}
+
+// The tips name the maker of this device and its own help app. Without a known maker they stay general.
+public static class ThisPc
+{
+    public static string Maker = Read();
+
+    static string Read()
+    {
+        try
+        {
+            using (var k = Registry.LocalMachine.OpenSubKey(@"HARDWARE\DESCRIPTION\System\BIOS"))
+            {
+                if (k == null) return "";
+                string b = Known((k.GetValue("SystemManufacturer") ?? "").ToString());
+                return b != "" ? b : Known((k.GetValue("BaseBoardManufacturer") ?? "").ToString()); // a self-built PC only names the maker of its main board
+            }
+        }
+        catch { return ""; }
+    }
+
+    public static string Known(string maker) { return Catalog.MakerOf(maker); }
+    public static string Who() { return Maker == "" ? "its maker" : Maker; }
+    public static string Helper() { string h = Catalog.Helper(Maker); return h == "" ? "Windows Update" : h; }
+
+    // Words a maker left in place of a real name. Common on self-built PCs.
+    static bool Blank(string s) { return Regex.IsMatch(s ?? "", @"^\W*$|^(System (manufacturer|Product Name|Version|Model)|To be filled by .*|Default string|O\.?E\.?M\.?|Not (Applicable|Available|Specified)|None|Unknown|Undefined|Invalid|N/?A|All Series|Type1.*|[0x]+|1\.0|Base ?Board.*)$", RegexOptions.IgnoreCase); }
+
+    // "ASUSTeK COMPUTER INC." is ASUS, and "Example Devices Co., Ltd." is Example Devices.
+    static string Short(string maker)
+    {
+        string k = Known(maker); if (k != "") return k; string s = (maker ?? "").Trim();
+        for (string old = ""; old != s; ) { old = s; s = Regex.Replace(s, @"[\s,]+(Inc|Corp|Corporation|Co|Ltd|Limited|LLC|GmbH)[.,]*$", "", RegexOptions.IgnoreCase); } return s;
+    }
+
+    // What this device is called by its maker. Without a real name there, its main board says more. Empty when neither says anything.
+    public static string Model(string maker, string model, string version, string boardMaker, string board)
+    {
+        maker = (maker ?? "").Trim(); model = (model ?? "").Trim(); version = (version ?? "").Trim(); board = (board ?? "").Trim();
+        if (Known(maker) == "Lenovo" && !Blank(version) && version.IndexOf(' ') > 0) model = version; // Lenovo's "model" is only a number, such as 20XW
+        if (Blank(model)) { model = Blank(board) ? "" : board; if (Blank(maker) || model != "" && !Blank(boardMaker)) maker = boardMaker; }
+        string m = Blank(maker) ? "" : Short(maker); if (model == "") return m;
+        return m == "" || model.StartsWith(m, StringComparison.OrdinalIgnoreCase) ? model : m + " " + model;
+    }
+
+    public static string Icon { get { return Desktop ? "\uE977" : "\uE7F8"; } }
+
+    // The name people give their device in Windows' settings. A new name only counts after a restart, so it can be waiting.
+    public static string Name(out string waiting)
+    {
+        waiting = "";
+#if TEST
+        return "Test device"; // pictures of the test copy show nobody's name
+#else
+        try
+        {
+            using (var k = Registry.LocalMachine.OpenSubKey(@"SYSTEM\CurrentControlSet\Services\Tcpip\Parameters"))
+            {
+                string now = (k.GetValue("Hostname") ?? "").ToString(), next = (k.GetValue("NV Hostname") ?? "").ToString();
+                if (now != "") { if (next != "" && next != now) waiting = next; return now; }
+            }
+        }
+        catch { }
+        return Environment.MachineName;
+#endif
+    }
+
+    // No battery at all: a desktop. Advice about chargers and pillows makes no sense there.
+#if TEST
+    public static bool Desktop = !File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "laptop.txt")) && Battery.None(); // to see the laptop's pictures on a PC without a battery
+#else
+    public static bool Desktop = Battery.None();
+#endif
+
+    public static string HeatTip()
+    {
+        if (Desktop) return "Clean the dust from the fans and vents, and check that every fan turns. If it goes on, have the cooling checked.";
+        if (Maker == "HP") return "Use HP's own charger. If it goes on, run HP Support Assistant.";
+        if (Maker == "ASUS") return "Use the ASUS charger that came with it. If it goes on, check the fan mode in Armoury Crate or MyASUS.";
+        return "Use the charger that came with it. If it goes on, ask its maker.";
+    }
+
+    public static string AirTip() { return (Desktop ? "Keep the vents clear and free of dust. " : "Not on a bed or pillow, and keep the vents clear. ") + FanTip(); }
+
+    public static string FanTip() { return Desktop ? "The BIOS or a cooling app sets the fan speed." : Maker == "ASUS" ? "Armoury Crate or MyASUS can change the fan mode." : "Broom can't control the fan."; }
 }
 
 // The battery health once a month, in "battery.txt": the date and the percentage.
@@ -355,7 +444,7 @@ public static class AppIcons
         if (name == "Windows and drivers") return null;
         ImageSource icon;
         lock (known) if (known.TryGetValue(name, out icon)) return icon;
-        string n = name == "HP tools" ? "HP" : name;
+        string n = name.EndsWith(" tools") && name != "Cooling tools" ? name.Substring(0, name.Length - 6) : name;
         var a = path == "" ? null : apps.FirstOrDefault(x => x.Icon != null && Leftovers.InAppFolder(x.Location) && Leftovers.Inside(path, x.Location.TrimEnd('\\')));
         if (a == null) a = apps.FirstOrDefault(x => x.Icon != null && (x.Name == n || x.Name.StartsWith(n + " ") || n.StartsWith(x.Name + " ")));
         icon = a != null ? a.Icon : path == "" ? null : path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? Icons.FromFile(path) : Icons.FromDisplayIcon(path);
@@ -419,13 +508,35 @@ public static class AppUsage
     }
 }
 
+// A step that needs an administrator. Windows asks its own question for that one step, and Broom itself keeps running without those rights.
+public static class Admin
+{
+    public const int No = 1223; // Windows' number for "the user said no"
+
+    // Waits until the step is done. Gives its answer, 0 for good.
+    public static int Run(string file, string args)
+    {
+#if TEST
+        return File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "permission.txt")) ? 0 : No; // the test copy never asks Windows: with this file the answer was yes
+#else
+        try { using (var p = Process.Start(new ProcessStartInfo(file, args) { UseShellExecute = true, Verb = "runas", WindowStyle = ProcessWindowStyle.Hidden })) { if (p == null) return 1; p.WaitForExit(); return p.ExitCode; } }
+        catch (System.ComponentModel.Win32Exception e) { return e.NativeErrorCode == No ? No : 1; }
+#endif
+    }
+
+    public static int Broom(string args) { return Run(System.Reflection.Assembly.GetExecutingAssembly().Location, args); }
+
+    // Without "force" it's the same as clicking an app's X.
+    public static int Stop(IEnumerable<int> pids, bool force) { return Run(Path.Combine(Environment.SystemDirectory, "taskkill.exe"), (force ? "/F " : "") + string.Join(" ", pids.Select(p => "/PID " + p))); }
+}
+
 // Registry entries an app left behind. Only exact names, only below SOFTWARE, and never without a saved copy.
 public static class RegistryLeft
 {
     const string Uninstall = @"Microsoft\Windows\CurrentVersion\Uninstall\";
     static readonly string[] Never = {
         "classes", "policies", "clients", "wow6432node", "registeredapplications", "odbc", "oem", "microsoft", "windows", "windows nt", "windows defender", "windows security",
-        "windows script host", ".netframework", "cryptography", "office", "google", "hp", "hewlett-packard", "intel", "realtek", "bitdefender", "adobe", "khronos",
+        "windows script host", ".netframework", "cryptography", "office", "google", "hp", "hewlett-packard", "dell", "dell inc", "dell computer corporation", "alienware", "lenovo", "acer", "acer incorporated", "msi", "micro-star", "gigabyte", "aorus", "asrock", "samsung", "razer", "huawei", "honor", "lg", "lg electronics", "toshiba", "dynabook", "fujitsu", "vaio", "sony", "amd", "ati", "ati technologies", "nzxt",  "asus", "asustek", "asustek computer inc.", "asustekcomputer.inc", "nvidia", "nvidia corporation", "corsair", "intel", "realtek", "bitdefender", "adobe", "khronos",
         "openssh", "partner", "setup", "system", "software", "driver", "drivers", "update", "app", "apps", "application" };
 
     public static bool Is(string item) { return item.StartsWith("HKCU\\") || item.StartsWith("HKLM\\"); }
@@ -488,19 +599,15 @@ public static class RegistryLeft
         catch { return false; }
     }
 
-    // Returns what was really removed. Entries for the whole laptop need permission, asked once for all of them.
+    public static bool Refused; // the last time, the user said no to Windows' question
+
+    // Returns what was really removed. Entries for the whole PC need permission, asked once for all of them.
     public static List<string> Remove(List<string> items, string app)
     {
         var ready = items.Where(i => Allowed(i) && Exists(i) && Backup(i, app)).ToList();
         foreach (string i in ready.Where(x => x.StartsWith("HKCU"))) try { Registry.CurrentUser.DeleteSubKeyTree(i.Substring(5), false); } catch { }
         var whole = ready.Where(x => x.StartsWith("HKLM")).ToList();
-        if (whole.Count > 0)
-            try
-            {
-                string args = "--remove-keys " + string.Join(" ", whole.Select(x => "\"" + x + "\""));
-                using (var p = Process.Start(new ProcessStartInfo(System.Reflection.Assembly.GetExecutingAssembly().Location, args) { UseShellExecute = true, Verb = "runas" })) p.WaitForExit();
-            }
-            catch (System.ComponentModel.Win32Exception) { } // permission not given
+        Refused = whole.Count > 0 && Admin.Broom("--remove-keys " + string.Join(" ", whole.Select(x => "\"" + x + "\""))) == Admin.No;
         return ready.Where(i => !Exists(i)).ToList();
     }
 
@@ -574,9 +681,10 @@ public static class StartupTasks
                     starts = true; on = on || (bool)g.Enabled;
                 }
                 if (!starts) continue;
-                string path = "";
-                foreach (dynamic a in task.Definition.Actions) if ((int)a.Type == 0) { path = (string)a.Path ?? ""; break; }
-                list.Add(new StartupApp { Name = nameOf(Environment.ExpandEnvironmentVariables(path).Trim('"'), (string)task.Name), On = on && (bool)task.Enabled, Task = true, Path = Environment.ExpandEnvironmentVariables(path).Trim('"') });
+                string path = "", args = "";
+                foreach (dynamic a in task.Definition.Actions) if ((int)a.Type == 0) { path = (string)a.Path ?? ""; args = (string)a.Arguments ?? ""; break; }
+                path = Environment.ExpandEnvironmentVariables(path).Trim('"');
+                list.Add(new StartupApp { Name = nameOf(path, (string)task.Name), On = on && (bool)task.Enabled, Task = true, Path = Catalog.Runs(path, Environment.ExpandEnvironmentVariables(args)) });
             }
             catch { }
         foreach (dynamic f in folder.GetFolders(0))
