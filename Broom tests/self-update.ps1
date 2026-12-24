@@ -100,7 +100,7 @@ try { foreach ($look in 'dark', 'light') {
         [IO.File]::WriteAllText("$dir\version.txt", '1.6'); $p.Kill(); [void]$p.WaitForExit(5000); Open-Copy; Start-Sleep -Milliseconds 2500; Push-Check; $ok = Wait-Until { Find-Id 'SheetYes' } 30; Test-That "real GitHub, for 1.6: $(Read-Id 'SheetTitle')" $ok; Save-View 'self-real'
         if ($ok) {
             # 1.7 can't say that it opened, so there the old one must come back. That also tests the real download. From 1.9 on it's a full update.
-            $old17 = (Read-Id 'SheetTitle') -match '1\.7 '; $first = $p; Push-Button (Find-Id 'SheetYes'); [void](Wait-Until { $first.HasExited -or (Read-Id 'SheetTitle') -eq "Broom wasn't updated" } 90)
+            $old17 = (Read-Id 'SheetTitle') -match '1\.7 '; $first = $p; Push-Button (Find-Id 'SheetYes'); [void](Wait-Until { try { $first.HasExited -or (Read-Id 'SheetTitle') -eq "Broom wasn't updated" } catch { $false } } 90) # its window can close while it's being read
             if ($old17) { Test-That "real download: $(Read-Id 'SheetText')" ((Read-Id 'SheetText') -match 'is back'); Test-That 'the old one is back' ((Get-Hash) -eq $before) } else { Test-That 'real update' ($first.HasExited -and (Get-Mine).Count -eq 1) }
         }
     }
