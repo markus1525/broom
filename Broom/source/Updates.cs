@@ -58,14 +58,21 @@ public static class Updates
         return l.OrderBy(u => u.Lock != "").ThenBy(u => u.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
-    // Opens winget's own window, so its progress and its questions can be seen. True when it says the update is in.
-    public static bool Install(AppUpdate u)
+    // Opens winget's own window, so its progress and its questions can be seen. True when it says the update is in. "all": the app is there for everyone on this device, so it needs an administrator.
+    public static bool Install(AppUpdate u, bool all) { return Start("upgrade", u.Id, all); }
+    public static bool Ready { get { return File.Exists(Program); } }
+    public static ProcessStartInfo Line(string what, string id) { return new ProcessStartInfo(Program, what + " --id " + id + " --exact --source winget") { UseShellExecute = true }; }
+    public static bool Start(string what, string id, bool all)
     {
-        string what = "upgrade";
 #if TEST
         what = "show"; // the test copy never changes an app
 #endif
-        using (var p = Process.Start(new ProcessStartInfo(Program, what + " --id " + u.Id + " --exact --source winget") { UseShellExecute = true })) { p.WaitForExit(); return p.ExitCode == 0; }
+        if (all && Once.On)
+        {
+            string pid = Once.Ask("winget", what, id); if (pid == null) return false;
+            if (pid != "") { int code = Once.Wait(pid); if (code != unchecked((int)0x8A150056)) return code == 0; } // this number: the installer doesn't want an administrator, so it goes the usual way
+        }
+        using (var p = Process.Start(Line(what, id))) { p.WaitForExit(); return p.ExitCode == 0; }
     }
 }
 
@@ -107,14 +114,14 @@ public partial class PagesView
         });
     }
 
-    void Finished(string head, string text, DateTime began) { if (shown != "Updates" || Get<ScrollViewer>("More").Visibility != Visibility.Visible) say(text); if (home.TellDone != null && (DateTime.Now - began).TotalSeconds > 4) home.TellDone(head, text, "Updates"); }
+    void Finished(string head, string text, DateTime began, string page = "Updates") { if (shown != page || Get<ScrollViewer>("More").Visibility != Visibility.Visible) say(text); if (home.TellDone != null && (DateTime.Now - began).TotalSeconds > 4) home.TellDone(head, text, page); }
 
     void AskInstall(AppUpdate u)
     {
         if (installing != "") return;
         ask("Update " + u.Name + "?", "From " + u.Now + " to " + u.New + ".\n\nA winget window opens, downloads the new version and installs it. Windows may ask for a Yes.\n\nThe app can close while it updates. Save your work first, and don't do this during a call or a class.", "Update", async delegate {
             installing = u.Id; Again(); bool ok = false; string bad = ""; var began = DateTime.Now;
-            try { ok = await Task.Run(() => Updates.Install(u)); } catch (Exception e) { bad = " Windows said: " + e.Message; }
+            try { ok = await Task.Run(() => Updates.Install(u, home.Known().Any(a => a.Hive == Microsoft.Win32.RegistryHive.LocalMachine && !a.IsStore && (a.Name == u.Name || u.Name.EndsWith("…") && a.Name.StartsWith(u.Name.TrimEnd('…')))))); } catch (Exception e) { bad = " Windows said: " + e.Message; }
             installing = ""; if (ok) { updates.Remove(u); home.UpdatesFound(Newer); } Again();
             string text = ok ? u.Name + " is updated." : u.Name + " wasn't updated. If you chose No when Windows asked for permission, nothing changed. Otherwise close the app and try again, or update it in the app itself." + bad; say(text); Finished(ok ? "The update is done" : "The update didn't finish", text, began);
         });

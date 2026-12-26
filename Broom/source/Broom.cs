@@ -29,7 +29,7 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Broom")]
 [assembly: AssemblyCompany("Markus")]
 [assembly: AssemblyCopyright("Developed by Markus with love")]
-[assembly: AssemblyVersion("1.9.0.0")]
+[assembly: AssemblyVersion("2.0.0.0")]
 
 public class AppItem : INotifyPropertyChanged
 {
@@ -535,7 +535,7 @@ public class Broom
         tabHome = Get<RadioButton>("TabHome"); tabStorage = Get<RadioButton>("TabStorage"); tabStart = Get<RadioButton>("TabStart");
         foreach (var b in Get<WrapPanel>("MakerChips").Children.OfType<RadioButton>()) { var choice = b; b.Checked += delegate { level = (string)choice.Tag; Show(); if (rows.Count > 0) list.ScrollIntoView(rows[0]); }; }
         Get<Button>("MakerCheck").Click += delegate { AskMakers(); };
-        more = new[] { "Pc", "Notices", "Account", "Settings", "About", "Updates" }.Select(x => Get<RadioButton>("Tab" + x)).ToArray();
+        more = new[] { "Pc", "Notices", "Account", "Settings", "About", "Updates", "Safety" }.Select(x => Get<RadioButton>("Tab" + x)).ToArray();
         foreach (var tab in new[] { tabHome, tabStorage, tabMine, tabStart, tabHealth, tabHistory }.Concat(more)) tab.Checked += delegate { View(); };
         foreach (var b in sort.Children.OfType<RadioButton>()) { var choice = b; b.Checked += delegate { SortBy((string)choice.Tag); }; }
         win.Activated += delegate { if (Get<ScrollViewer>("More").IsVisible && sheet.Visibility != Visibility.Visible) pages.Renamed(); }; // back from Windows' settings
@@ -1003,7 +1003,13 @@ public class Broom
         string file, args;
         if (!Catalog.Split(a.Command, out file, out args)) { ByHand(a, "Its own uninstaller is missing."); return; }
         var tree = new ProcessTree(); int pid;
-        string error = Start(file, args, out pid);
+        string error;
+        if (a.Hive == RegistryHive.LocalMachine && Once.On)
+        {
+            string said = await Task.Run(() => Once.Ask("uninstall", a.KeyPath, a.View.ToString())); if (said == null) { Failed(a, "Permission was not given, so nothing changed."); return; }
+            error = int.TryParse(said, out pid) ? "" : Start(file, args, out pid);
+        }
+        else error = Start(file, args, out pid);
         if (error != "") { Failed(a, error); return; }
         tree.Follow(pid, file);
         await Watch(a, tree);
@@ -1203,7 +1209,7 @@ public class Broom
     {
         // Nothing is read or changed without permission, also not from a command line or a task of Windows.
         bool report = args.Length > 1 && args[0] == "--report", once = report && args.Length == 3 && args[2] == "--agreed";
-        if (!Welcome.Agreed && !once && (report || args.Length > 0 && new[] { "--remove-keys", "--startup", "--check", "--note" }.Contains(args[0])))
+        if (!Welcome.Agreed && !once && (report || args.Length > 0 && new[] { "--remove-keys", "--startup", "--check", "--note", "--helper" }.Contains(args[0])))
         {
             if (report) File.WriteAllText(args[1], "Broom has read nothing, because it needs your permission first. Open Broom and agree, or add --agreed after the file name.", Encoding.UTF8);
             Environment.ExitCode = 5; return; // 5 is Windows' number for "access denied"
@@ -1211,12 +1217,13 @@ public class Broom
         if (report) { Report(args[1]); return; }
         if (args.Length > 0 && args[0] == "--remove-keys") { Environment.ExitCode = RegistryLeft.RemoveWithPermission(args.Skip(1)); return; }
         if (args.Length == 3 && args[0] == "--startup") { Environment.ExitCode = Probe.SwitchForAll(args[2], args[1] == "on") ? 0 : 1; return; }
+        if (args.Length == 3 && args[0] == "--helper") { try { Once.Help(args[1], args[2]); } catch { } return; }
         if (args.Length == 1 && args[0] == "--check") { try { Notices.Daily(); } catch { } return; } // tried again tomorrow
         if (args.Length == 1 && args[0] == "--note") { try { RamLog.Note(); } catch { } return; }
         int old = 0; if (args.Length == 2 && args[0] == "--updated" && int.TryParse(args[1], out old) && old > 0) { bool mine; only = new System.Threading.Mutex(false, Only, out mine); } // the old version still waits, to see if this one opens
         else if (Already()) return;
-        string first = args.Length == 2 && args[0] == "--open" && new[] { "Storage", "Mine", "Start", "Notices" }.Contains(args[1]) ? args[1] : "Home";
-        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; if (!Welcome.Agreed && !Welcome.Ask() || old == 0 && Other() != null && !Welcome.Closed()) return;
+        string first = args.Length == 2 && args[0] == "--open" && new[] { "Storage", "Mine", "Start", "Notices", "Safety" }.Contains(args[1]) ? args[1] : "Home";
+        var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown }; if ((!Welcome.Agreed || old == 0 && (Prefs.Get("admin", "") == "" || Welcome.Missing)) && !Welcome.Ask() || old == 0 && Other() != null && !Welcome.Closed()) return;
         app.ShutdownMode = ShutdownMode.OnLastWindowClose; var broom = new Broom(first); bool shown = false; broom.win.ContentRendered += delegate { if (!shown) { shown = true; broom.After(old); } };
         app.DispatcherUnhandledException += delegate(object o, DispatcherUnhandledExceptionEventArgs e) { e.Handled = true; broom.Trouble(e.Exception.Message); };
         app.Run(broom.win);

@@ -23,6 +23,7 @@ public class Choice
     public string Keep = "";         // one of everything with the same Keep always stays
     public long Bytes;
     public bool Folder, Empty;       // Empty: only offered because nothing is in it
+    public bool Needed;              // looks like a part of a project or an app: listed, but no button ticks it
     public DateTime When;            // last changed, to notice a change after the look
 }
 
@@ -65,6 +66,31 @@ public static class Personal
     // Folders that belong to an app or a project. What's in them is needed there, even when it's a copy of something.
     static bool Passed(FileSystemInfo d) { return Hidden(d) || (d.Attributes & FileAttributes.ReparsePoint) != 0 || ((int)d.Attributes & 0x40000) != 0 || d.Name.StartsWith(".") || d.Name.Equals("node_modules", StringComparison.OrdinalIgnoreCase) || d.Name.Equals("Rainmeter", StringComparison.OrdinalIgnoreCase); }
 
+    // A project that Git looks after needs every file, also a second copy, a picture or an empty folder. Only Big files and Storage use still count them.
+    static bool Git(string dir) { string g = Path.Combine(dir, ".git"); return Directory.Exists(g) || File.Exists(g); }
+    static Func<FileInfo, bool> Outside(List<string> roots)
+    {
+        var known = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase); Func<string, bool> inside = null;
+        foreach (string r in roots) known[Path.GetDirectoryName(r) ?? ""] = false; // a user folder that is itself in Git doesn't hide everything
+        inside = dir => { bool yes; if (string.IsNullOrEmpty(dir)) return false; if (!known.TryGetValue(dir, out yes)) known[dir] = yes = Git(dir) || inside(Path.GetDirectoryName(dir)); return yes; };
+        return f => !inside(f.DirectoryName);
+    }
+
+    // A project without Git, or an app that sits in a user's folder. This is only a guess from the files next to it, so what's in there is still listed, but last and with a warning.
+    const string Work = @"\.(sln|csproj|vbproj|vcxproj|fsproj|pbxproj|py|pyw|ipynb|ps1|psm1|sh|bat|cmd|js|mjs|tsx|jsx|css|cs|swift|java|kt|c|cpp|h|go|rs|php|rb|lua|sql|dll|pak)$|^(\.git.*|package\.json|requirements\.txt|docker-compose\.ya?ml|dockerfile|makefile|cmakelists\.txt|cargo\.toml|pyproject\.toml|pom\.xml|pubspec\.yaml|build\.gradle.*|index\.html?|(readme|license|licence|changelog)(\.\w+)?)$";
+    public static List<Choice> Mark(List<Choice> l, List<string> roots)
+    {
+        var known = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase); Func<string, bool> inside = null; foreach (string r in roots) known[r] = false; // a loose script in Downloads says nothing about the rest
+        inside = dir =>
+        {
+            bool yes; if (string.IsNullOrEmpty(dir)) return false; if (known.TryGetValue(dir, out yes)) return yes;
+            try { yes = Directory.EnumerateFileSystemEntries(dir).Any(x => Regex.IsMatch(Path.GetFileName(x), Work, RegexOptions.IgnoreCase)); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            return known[dir] = yes || inside(Path.GetDirectoryName(dir));
+        };
+        foreach (var c in l) if (inside(c.Folder ? c.Path : Path.GetDirectoryName(c.Path))) { c.Needed = true; c.Note = "Part of a project or an app, better leave it. " + c.Note; }
+        return l.All(c => c.Keep != "") ? l.GroupBy(c => c.Keep).SelectMany(g => g.OrderBy(c => c.Needed)).ToList() : l;
+    }
+
     static DateTime Newest(FileSystemInfo e) { return e.CreationTimeUtc > e.LastWriteTimeUtc ? e.CreationTimeUtc : e.LastWriteTimeUtc; }
     static string Date(DateTime utc) { return utc.ToLocalTime().ToString("d MMM yyyy"); }
 
@@ -84,7 +110,7 @@ public static class Personal
     public static string ClosedNote { get { return Closed == 0 ? "" : Closed == 1 ? " Windows doesn't let Broom open 1 folder, so it isn't included." : " Windows doesn't let Broom open " + Closed + " folders, so they aren't included."; } }
 
     // Every file "want" says yes to. "tell" is called for each folder, so the user can stop it there.
-    static List<FileInfo> Walk(List<string> roots, Func<FileInfo, bool> want, Action<double> tell, double upTo)
+    static List<FileInfo> Walk(List<string> roots, Func<FileInfo, bool> want, Action<double> tell, double upTo, bool risky = false)
     {
         var found = new List<FileInfo>(); var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase); int at = 0;
         foreach (string root in roots)
@@ -96,11 +122,12 @@ public static class Personal
                 string dir = stack.Pop(); if (!seen.Add(dir)) continue;
                 try
                 {
-                    foreach (var e in new DirectoryInfo(dir).EnumerateFileSystemInfos())
+                    var inside = new DirectoryInfo(dir).GetFileSystemInfos(); bool project = risky && inside.Any(e => Regex.IsMatch(e.Name, Project, RegexOptions.IgnoreCase));
+                    foreach (var e in inside)
                     {
                         var f = e as FileInfo;
-                        if (f == null) { if (!Passed(e)) stack.Push(e.FullName); }
-                        else if (!Hidden(f) && ((int)f.Attributes & Cloud) == 0 && want(f)) found.Add(f);
+                        if (f == null) { if (risky ? !ToolMade(e, project) : !Passed(e)) stack.Push(e.FullName); }
+                        else if ((risky || !Hidden(f)) && ((int)f.Attributes & Cloud) == 0 && want(f)) found.Add(f);
                     }
                 }
                 catch (IOException) { } catch (UnauthorizedAccessException) { Closed++; }
@@ -113,6 +140,28 @@ public static class Personal
 
     static Choice Make(FileInfo f, string group, string note) { return new Choice { Path = f.FullName, Name = f.Name, Bytes = f.Length, When = f.LastWriteTimeUtc, Group = group, Note = note }; }
     static string Where(FileInfo f) { return "In " + Short(f.DirectoryName) + ", last changed " + Date(f.LastWriteTimeUtc) + "."; }
+
+    // ---- files that can carry a virus
+
+    static readonly string[] Dangerous = { ".exe", ".dll", ".msi", ".msix", ".appx", ".scr", ".com", ".pif", ".cpl", ".ocx", ".sys", ".bat", ".cmd", ".vbs", ".vbe", ".js", ".jse", ".wsf", ".hta", ".ps1", ".lnk", ".chm", ".jar", ".zip", ".rar", ".7z", ".gz", ".tgz", ".tar", ".bz2", ".xz", ".cab", ".iso", ".img", ".pdf", ".doc", ".docm", ".xls", ".xlsm", ".xlsb", ".ppt", ".pptm", ".rtf", ".one", ".crx", ".xpi" }; // docx, xlsx and pptx can't hold a program, and take a scanner very long
+    const string Project = @"\.(sln|csproj|vbproj|vcxproj|fsproj|pbxproj)$|^(package\.json|build\.gradle(\.kts)?|CMakeLists\.txt|Cargo\.toml|pom\.xml|pubspec\.yaml|makefile)$";
+
+    // What programming tools make by themselves, thousands of files. "bin" and "build" only count next to a project: elsewhere they hold ordinary programs.
+    static bool ToolMade(FileSystemInfo d, bool project)
+    {
+        return (d.Attributes & FileAttributes.ReparsePoint) != 0 || ((int)d.Attributes & 0x40000) != 0 || new[] { "node_modules", ".git", ".venv", "venv", "__pycache__", ".gradle", ".vs" }.Contains(d.Name.ToLowerInvariant()) || project && new[] { "bin", "obj", "build", "out", "dist", "target" }.Contains(d.Name.ToLowerInvariant());
+    }
+
+    // Hidden files too, because viruses like to hide.
+    public static List<FileInfo> Risky(long atMost, Action<double> tell)
+    {
+#if TEST
+        var roots = new[] { "Downloads", "Desktop", "Documents" }.Select(x => Path.Combine(Fake, x)).ToList();
+#else
+        var roots = new List<string> { DownloadFolder(), Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments) };
+#endif
+        return Walk(roots.Where(x => x != "" && Directory.Exists(x)).ToList(), f => f.Length > 0 && f.Length <= atMost && In(Dangerous, f.Name), tell, 100, true);
+    }
 
     // ---- big files
 
@@ -230,7 +279,7 @@ public static class Personal
     // Same size first, then the start of the file, then all of it. Only files that match completely are called copies.
     public static List<Choice> Copies(List<string> roots, string downloads, Action<double> tell)
     {
-        var files = Walk(roots, f => f.Length >= 10240 && (In(Photos, f.Name) || In(Videos, f.Name) || In(Music, f.Name) || In(Documents, f.Name) || In(Archives, f.Name)), tell, 10);
+        var outside = Outside(roots); var files = Walk(roots, f => f.Length >= 10240 && (In(Photos, f.Name) || In(Videos, f.Name) || In(Music, f.Name) || In(Documents, f.Name) || In(Archives, f.Name)) && outside(f), tell, 10);
         var likely = files.GroupBy(f => f.Length).Where(g => g.Count() > 1).SelectMany(g => g).ToList(); int at = 0;
         var start = likely.Select(f => { tell(10 + 10.0 * at++ / likely.Count); return new { f, hash = Hash(f, 65536, n => { }) }; }).Where(x => x.hash != "").ToList();
         var close = start.GroupBy(x => x.f.Length + x.hash).Where(g => g.Count() > 1).SelectMany(g => g.Select(x => x.f)).ToList();
@@ -255,7 +304,7 @@ public static class Personal
     public static List<Choice> Shots(List<string> roots, Action<double> tell)
     {
         var all = roots.ToList(); string own = ShotFolder(); if (own != "" && Directory.Exists(own)) all.Add(own);
-        return Walk(all, f => new[] { ".png", ".jpg", ".jpeg" }.Contains(f.Extension.ToLowerInvariant()) && (IsShot(f) || f.DirectoryName.Equals(own, StringComparison.OrdinalIgnoreCase)), tell, 100)
+        var outside = Outside(all); return Walk(all, f => new[] { ".png", ".jpg", ".jpeg" }.Contains(f.Extension.ToLowerInvariant()) && (IsShot(f) || f.DirectoryName.Equals(own, StringComparison.OrdinalIgnoreCase)) && outside(f), tell, 100)
             .OrderBy(f => f.CreationTimeUtc).Select(f => Make(f, (DateTime.UtcNow - f.CreationTimeUtc).TotalDays >= 30 ? "Older than a month" : "From the last month", Date(f.CreationTimeUtc))).ToList();
     }
 
@@ -298,7 +347,7 @@ public static class Personal
 
     public static List<Choice> Similar(List<string> roots, Action<double> tell)
     {
-        var files = Walk(roots, f => f.Length >= 20480 && new[] { ".jpg", ".jpeg", ".png", ".bmp", ".webp", ".heic", ".heif" }.Contains(f.Extension.ToLowerInvariant()) && !IsShot(f), tell, 5).OrderBy(f => f.LastWriteTimeUtc).ToList();
+        var outside = Outside(roots); var files = Walk(roots, f => f.Length >= 20480 && new[] { ".jpg", ".jpeg", ".png", ".bmp", ".webp", ".heic", ".heif" }.Contains(f.Extension.ToLowerInvariant()) && !IsShot(f) && outside(f), tell, 5).OrderBy(f => f.LastWriteTimeUtc).ToList();
         var seen = new Glance[files.Count]; int done = 0;
         Parallel.For(0, files.Count, new ParallelOptions { MaxDegreeOfParallelism = Math.Max(1, Environment.ProcessorCount / 3) }, (i, state) => {
             seen[i] = See(files[i]);
@@ -351,7 +400,7 @@ public static class Personal
     // True when there is no file anywhere below. An empty folder inside an empty folder isn't listed by itself.
     static bool Hollow(DirectoryInfo d, List<DirectoryInfo> found, Action tell)
     {
-        tell(); bool hollow = true; var mine = new List<DirectoryInfo>();
+        tell(); if (Git(d.FullName)) return false; bool hollow = true; var mine = new List<DirectoryInfo>();
         try
         {
             foreach (var e in d.EnumerateFileSystemInfos())

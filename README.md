@@ -35,6 +35,7 @@
 | Storage is getting full | Find temporary files, big files, old downloads and duplicates |
 | An app leaves things behind | Remove the app, then choose which leftovers go too |
 | You don't know an app | Check if its company name is real |
+| You worry about viruses | See gaps in Windows' protection, and scan with ClamAV, a free scanner |
 | The fan is loud or the device is hot | See if heat slowed it down, and turn on Quiet mode |
 | You wonder about the battery | See how much it still holds compared to new |
 | You want to know what is inside | See the real model, processor, RAM, graphics and drives |
@@ -60,6 +61,8 @@ You don't need to know much about computers. Broom uses short, plain words and t
 | The serial number | Only when you press **Show**. It isn't copied or saved |
 | Your Windows account name and picture | For the Account page |
 | Your apps, their companies, what is running and what starts with Windows | For Apps, Startup and Health |
+| How Windows' protection is set, the whole command of each startup app, the hosts file, the proxy, and if work or school manages the device | Only when you start a **Safety check** |
+| Your files in Downloads, Desktop and Documents, and your programs | Only when you start a **Virus scan**. ClamAV, a free scanner you can get, looks inside them on your device |
 | Names, sizes and dates of files | To find what can be cleaned. It looks inside your own files only to find copies and similar photos, when you ask |
 
 Names are read fresh from Windows each time, so a new device or account name shows up by itself. Broom doesn't keep a copy of them.
@@ -68,9 +71,10 @@ You can say no. Broom then explains what won't work, closes, and has read nothin
 
 ![The question on the first start, with what Broom reads and what it can change](Pictures/dark/first.png)
 
-**When is the internet used?** Only for these two, and only after you press a button:
+**When is the internet used?** Only for these three, and only after you press a button:
 
 - **App updates.** Broom asks winget, the app installer from Microsoft that comes with Windows. Winget downloads a public list of app versions, and downloads an update if you choose one. 
+- **Virus scan.** Broom gets ClamAV with winget and its list of viruses from ClamAV, after it asks you. Your files are never sent
 - **Check for updates**, for Broom itself. Broom asks GitHub for the newest version and downloads it if you choose Update. GitHub sees your internet address, like any website you visit. I get nothing
 
 You can also let Broom check for its own updates once a day. That is off until you turn it on. If you use none of these, Broom never asks for the internet. Reading who made an app happens on your device.
@@ -103,9 +107,21 @@ One button looks at speed, heat, storage, battery, startup apps and temporary fi
 - Warns you before you remove something important, such as a driver, an antivirus, or the tools of your PC's maker
 - Shows which apps have a newer version, and updates one when you ask
 
+### Safety
+
+New in 2.0. Broom only looks when you ask. It doesn't watch in the background and doesn't replace your antivirus.
+
+- **Safety check:** looks for gaps in Windows' protection, odd startup apps and changed internet settings
+- **Virus scan:** looks at programs, installers, zip files and documents with ClamAV, a free scanner. Broom asks before it gets it, about 220 MB, plus a virus list of about 110 MB
+
+| Dark | Light |
+|---|---|
+| ![Safety page in dark mode, with made-up problems](Pictures/dark/safety.png) | ![Safety page in light mode, with made-up problems](Pictures/light/safety.png) |
+
 ### Startup and speed
 
 - Turns startup apps on or off, with an Undo button
+- Lists every running app, the biggest first
 - Shows the biggest apps over the last 7 days, if you turn that on
 - Has a Quiet mode that uses less power
 
@@ -126,7 +142,7 @@ The [full guide](docs/Guide.md) explains every page.
 
 ## Install
 
-You need Windows 10 (version 1903 or newer) or Windows 11. There is no setup program, and Broom doesn't run as administrator.
+You need Windows 10 (version 1903 or newer) or Windows 11. There is no setup program, and Broom's window doesn't run as administrator.
 
 1. Open the [latest release](https://github.com/markus1525/broom/releases/latest) and download the file that starts with `Broom` and ends with `.zip`
 2. Right-click the file and choose **Extract All**
@@ -140,9 +156,10 @@ You need Windows 10 (version 1903 or newer) or Windows 11. There is no setup pro
 ### First steps
 
 1. Read what Broom may look at, and choose **Agree and start**
-2. Press **Start health check** on Home
-3. Choose a marked part to see what helps
-4. Open **Storage** and press **Scan** to see what can be cleaned. Scanning only looks
+2. Choose **Allow all**, or **Ask me each time** if you want a question for each step
+3. Press **Start health check** on Home
+4. Choose a marked part to see what helps
+5. Open **Storage** and press **Scan** to see what can be cleaned. Scanning only looks
 
 ### Update
 
@@ -157,7 +174,12 @@ The check compares the file with the SHA-256 that GitHub shows. It finds a damag
 
 ### When Windows asks for permission
 
-Windows asks you itself, and only when a step needs an administrator: to remove or update some apps, clear what they leave behind, change a startup app for everyone on the device, or close a program that runs as administrator. If you choose No, that step isn't done and Broom tells you.
+Some steps need an administrator: to remove or update some apps, clear what they leave behind, change a startup app for everyone on the device, get the virus scanner, or close a program that runs as administrator. Windows asks you itself. Right after the first start you can choose:
+
+- **Allow all:** one Yes in Windows covers all these steps until you close Broom. Broom asks about notifications at the same time
+- **Ask me each time:** Windows asks for each step
+
+If you choose No, that step isn't done and Broom tells you. Later, Broom opens without a question, unless a permission is missing. You can change your choice in Settings.
 
 ### Uninstall
 
@@ -181,10 +203,10 @@ It should work on any brand, and on self-built PCs. This is what was really trie
 
 | | |
 |---|---|
-| Worked on a real device | Version 1.9 on a desktop with Windows 10: the first-start question, This Device, Account, Power, the pages that find files, updating Broom itself, and turning a startup app off and on after Windows asked for permission. An older version, 1.7, on an HP laptop with Windows 11 |
-| Tested automatically | Every page on Windows Server 2022 and 2025, the server versions of Windows 10 and 11 |
+| Worked on a real device | Version 2.0 on a desktop with Windows 10: the first start, a No and a Yes when Windows asks for permission, closing a program that runs as administrator, the safety check, the list of running apps, and the main pages. Version 1.9 there: updating Broom itself, and turning a startup app off and on. An older version, 1.7, on an HP laptop with Windows 11 |
+| Tested automatically | Every page on Windows Server 2022 and 2025, the server versions of Windows 10 and 11. Also a real virus scan with ClamAV there |
 | Only expected to work | Devices from Dell, Lenovo, Acer, MSI, Samsung and others, AMD and Intel graphics, tablets, and PCs with an ARM processor. Broom knows the names of their tools, but nobody has tried it there yet |
-| Not tried on a real device | Version 1.9 on any laptop or on Windows 11. Really removing, cleaning, updating or ending apps, moving files to the Recycle Bin, choosing No when Windows asks for permission, renaming the device, and the message that an older Broom is still open |
+| Not tried on a real device | Version 2.0 on any laptop or on Windows 11. The virus scan. Really removing, cleaning or updating apps, renaming the device, and the message that an older Broom is still open |
 
 If you try it on one of those, please [tell me how it went](https://github.com/markus1525/broom/issues).
 
@@ -203,9 +225,9 @@ Broom is written in C# and WPF on .NET Framework 4.8. It builds with the compile
 
 | Folder or file | What it is |
 |---|---|
-| `Broom` | Version 1.9: the app, its font and the source code |
+| `Broom` | Version 2.0: the app, its font and the source code |
 | `Broom tests` | Test scripts. Read their `README.md` first |
-| `Pictures` | The logo and how 1.9 looks |
+| `Pictures` | The logo and how 2.0 looks |
 | `docs` | The full guide |
 | `checksums.txt` | To check that every file was copied well |
 

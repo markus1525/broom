@@ -26,13 +26,14 @@ public partial class PagesView
 
     public PagesView(Window w, HomeView home, Action<string, string, string, Action> ask, Action<string> say, Action<string> go, Action<bool> look)
     {
-        win = w; this.home = home; this.ask = ask; this.say = say; this.go = go; this.look = look; box = Get<StackPanel>("MoreRows"); Bell();
+        win = w; this.home = home; this.ask = ask; this.say = say; this.go = go; this.look = look; box = Get<StackPanel>("MoreRows"); Bell(); w.Closed += delegate { Virus.Stop(); };
+        home.Safety = virus => { go("Safety"); if (virus) AskVirus(); else AskSafety(); };
     }
 
     public void Show(string page)
     {
         shown = page; turn++; box.Children.Clear(); Get<ScrollViewer>("More").ScrollToTop();
-        if (page == "Pc") Pc(); else if (page == "Notices") List(); else if (page == "Account") Account(); else if (page == "About") About(); else if (page == "Updates") UpdatesPage(); else Settings();
+        if (page == "Pc") Pc(); else if (page == "Notices") List(); else if (page == "Account") Account(); else if (page == "About") About(); else if (page == "Updates") UpdatesPage(); else if (page == "Safety") SafetyPage(); else Settings();
     }
 
     public bool Back() { if (shown != "About" && shown != "Updates") return false; go(shown == "About" ? "Settings" : "Home"); return true; }
@@ -91,7 +92,7 @@ public partial class PagesView
 
     // ---- This Device
 
-    static List<Dictionary<string, object>> Ask(string space, string from, params string[] what)
+    internal static List<Dictionary<string, object>> Ask(string space, string from, params string[] what)
     {
         var l = new List<Dictionary<string, object>>();
         try
@@ -270,6 +271,8 @@ public partial class PagesView
         Head("More");
         Row("\uE765", "Keyboard shortcuts", "Ctrl + F to search, F5 to refresh, Esc to go back", null);
         Row("\uE72E", "Your permission", "Given. See what Broom may read and change", Small("See", "See or take back your permission", delegate { ask("What you allowed", Welcome.What, "Take it back", delegate { Welcome.TakeBack(); win.Close(); }); }), true);
+        Switch("OnceSwitch", "\uEA18", "One yes for administrator steps", "Windows asks at the first one, and it counts until you close Broom", Once.On, c => { bool on = c.IsChecked == true; Task.Run(() => Once.Set(on)); });
+        if (Notices.Guarded) Link("\uE8B7", "Windows protects your folders", "Allow Broom there if files you pick don't move", "windowsdefender://threat");
         Row("\uE946", "About Broom", "", Small("Open", "About Broom", delegate { go("About"); }), true);
     }
 
@@ -277,12 +280,15 @@ public partial class PagesView
 
     public Action<Release> Renew = delegate { }; Release newer; bool seeking;
 
+    // Draws Settings again and stays where it was.
+    void Redraw() { if (shown != "Settings") return; var s = Get<ScrollViewer>("More"); double at = s.VerticalOffset; Show(shown); s.UpdateLayout(); s.ScrollToVerticalOffset(at); }
+
     // Quiet: by itself, so it only speaks up when there is something.
     async void CheckSelf(bool quiet)
     {
-        if (seeking) return; seeking = true; if (!quiet) { say("Asking GitHub…"); if (shown == "Settings") Show(shown); }
+        if (seeking) return; seeking = true; if (!quiet) { say("Asking GitHub…"); Redraw(); }
         string bad = ""; try { newer = await Task.Run(() => SelfUpdate.Check()); } catch (Exception e) { bad = e.Message; }
-        seeking = false; if (shown == "Settings") { double at = Get<ScrollViewer>("More").VerticalOffset; Show(shown); Get<ScrollViewer>("More").ScrollToVerticalOffset(at); }
+        seeking = false; Redraw();
         if (quiet) { if (bad == "") Prefs.Set("selfchecked", DateTime.Now.ToString("yyyy-MM-dd")); if (newer != null) Offer.Make("Broom " + newer.Name + " is ready.", "See what's new", AskSelf); return; }
         if (bad != "") say(bad); else if (newer == null) say("You have the newest Broom, version " + SelfUpdate.Name + "."); else { say(""); AskSelf(); }
     }
@@ -291,7 +297,7 @@ public partial class PagesView
 
     void AskSelf()
     {
-        if (asking || installing != "") { say("Broom is still busy with your apps. Try again when it's done."); return; }
+        if (asking || installing != "" || working != "") { say("Broom is still busy. Try again when it's done."); return; }
         var r = newer; ask("Broom " + r.Name + " is here", (r.News == "" ? "" : "New in " + r.Name + ":\n" + r.News + "\n\n") + "Broom downloads " + (r.Bytes > 0 ? Folders.Text(r.Bytes) + " " : "") + "from GitHub, closes and opens again. Your settings and history stay. If the new version doesn't open, this one comes back.", "Update", delegate { Renew(r); });
     }
 
@@ -325,10 +331,9 @@ public partial class PagesView
         Row("\uE72E", "Broom sends nothing about you", "No ads, no tracking, no passwords read", null);
         Row("\uE74D", "Your own files go to the Recycle Bin", "Temporary files are deleted right away", null);
         Head("New in this version");
-        Row("\uE7F8", "For laptops and desktops of any maker", "Windows 10 and 11. Their own tools and drivers are protected", null);
-        Row("\uE72E", "Asks for your permission first", "Before it reads anything, and in Windows when a step needs it", null);
-        Row("\uE777", "Updates itself, if you want", "Check for a new Broom in Settings", null);
-        Row("\uE8AC", "This Device shows your real details", "Name, model or main board, and parts", null);
+        Row("\uEA18", "Safety check", "Gaps in the protection, odd startup apps and changed settings", null);
+        Row("\uEBE8", "Virus scan", "With ClamAV, a free scanner, when you ask for it", null);
+        Row("\uE72E", "One yes for everything", "Allow all at the start, instead of a question for each step", null);
         Head("Thanks to"); Row("\uE8D2", "Quicksand, the font by Andrew Paglinawan", "Layout inspired by Microsoft PC Manager, not made by Microsoft", null);
     }
 }

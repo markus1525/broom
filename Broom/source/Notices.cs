@@ -57,6 +57,27 @@ public static class Notices
         }
     }
 
+    // Windows' protection against ransomware ("Controlled folder access") is on and doesn't know this Broom. Off unless someone turned it on. Broom only reads this.
+    public static bool Guarded
+    {
+        get
+        {
+#if TEST
+            return System.IO.File.Exists(System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "guarded.txt"));
+#else
+            const string key = @"Windows Defender\Windows Defender Exploit Guard\Controlled Folder Access"; object on = null;
+            foreach (string root in new[] { @"SOFTWARE\Policies\Microsoft\", @"SOFTWARE\Microsoft\" })
+                try
+                {
+                    using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(root + key)) if (k != null && on == null) on = k.GetValue("EnableControlledFolderAccess");
+                    using (var k = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(root + key + @"\AllowedApplications")) if (k != null && k.GetValueNames().Contains(Program, StringComparer.OrdinalIgnoreCase)) return false;
+                }
+                catch { }
+            return on != null && on.ToString() == "1";
+#endif
+        }
+    }
+
     // Compares with last time and looks at the free space. It only looks, and nothing leaves the device.
     public static List<Notice> Look()
     {

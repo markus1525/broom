@@ -11,6 +11,7 @@ What every page and button in Broom does. New here? Start with the [README](../R
 | Apps | See, sort and remove apps |
 | Startup | Choose which apps open with Windows |
 | Health | RAM, processor, heat, storage and battery |
+| Safety | Safety check, and a virus scan with ClamAV |
 | History | What was removed, and which leftovers went or stayed |
 | This Device | The real details of your device: name, model or main board, processor, RAM, graphics, drives, Windows. The serial number is hidden until you press Show |
 | Notices | What the daily look found |
@@ -21,18 +22,34 @@ What every page and button in Broom does. New here? Start with the [README](../R
 
 Broom asks for permission before it reads anything. The screen says what Broom reads and what it can change. "Not now" explains what doesn't work without it, and Broom closes. The report for testers (`--report`), the daily look and the RAM notes refuse too until then. A yes is remembered. It can be taken back in Settings, under "Your permission". Health and Startup don't ask again after that.
 
-The same screen lists what Windows itself may ask later, and why.
+Right after the yes comes one page, **Allow all**. It asks for everything Windows lets an app ask for:
+
+1. Administrator. Windows shows its own question. One Yes covers every step that needs it until you close Broom
+2. Notifications. A test one appears. If they are off in Windows, Broom opens the setting, because only you can turn them on
+3. Your folders, only if Windows' protection against ransomware is on and doesn't know Broom yet. Broom says where to allow it and never turns the protection off
+
+**Ask me each time** keeps Windows' question for each step. A no is kept, and Broom still works. Someone who agreed in an older version sees this page once. Settings has the switch "One yes for administrator steps".
+
+### Why not one yes forever
+
+Later, Broom opens without a question, and Windows asks once when you first do such a step. An app could keep the yes for good with a task of Windows. But then every program on the device could start that task and use the rights too, to remove or install apps without a question. So the yes ends when Broom closes.
+
+How it works: the yes starts a small helper without a window. Only the open Broom can talk to it, it only does the steps in the table below, and it ends with Broom.
 
 ## When Windows asks
 
-Broom never runs as administrator all the time. Windows asks for your permission only when a step needs it:
+Broom's window never runs as administrator. These steps need Windows' permission:
 
 | Step | What Windows asks |
 |---|---|
 | Removing or updating some apps, and clearing what they leave behind | Administrator |
 | Turning a startup app on or off that starts for everyone on the device | Administrator |
 | Closing or ending a program that runs as administrator | Administrator |
-| Reminders and "a long task is done" | Notifications, in Windows' settings |
+| Getting the virus scanner | Administrator |
+| Reminders and "a long task is done" | Notifications, asked on the first start |
+| Moving your own files while the protection against ransomware is on | Allow Broom in Windows Security |
+
+At a later start Broom asks first if a permission is missing: Windows got a No the last time, notifications are off in Windows, or a protected folder doesn't know Broom. If nothing is missing, it opens without a question.
 
 If you choose No, that step isn't done and Broom says so. If Windows keeps a folder closed, Broom says how many were left out. If Broom can't save in its own folder, it says so on the first start.
 
@@ -111,7 +128,7 @@ These tools look in Documents, Desktop, Pictures, Music, Videos and Downloads. W
 | Empty folders | Only tidying, it frees almost no space |
 | Storage use | One picture of what fills the storage |
 
-Files that are only in the cloud, such as online-only OneDrive files, are skipped. Hidden folders are skipped too.
+Files that are only in the cloud, such as online-only OneDrive files, are skipped. Hidden folders are skipped too. Duplicate files, Screenshots, Similar photos and Empty folders leave out projects that Git looks after, because a project needs every file. Without Git, Broom can only guess from the files next to it, such as scripts, a readme or program parts. Those files are still listed, but last and with a warning, and no button ticks them. Long lists show the first part, and **Show more** shows the rest.
 
 ## Apps
 
@@ -143,13 +160,40 @@ Shows apps with a newer version, with the old and new number side by side. It us
 
 ## Health
 
-- **RAM and processor:** which apps use the most right now
+- **RAM and processor:** every app that runs, the biggest first. Scroll down to see them all
 - **Close** is the same as clicking an app's X, so the app can still ask you to save
 - **End** is for apps with no window. It stops them right away, and anything unsaved is lost
 - **Heat:** whether Windows noted slowdowns from heat in the last 14 days
 - **Battery health:** how much the battery holds compared to new, noted once a month. A few percent under 100% is common for a new battery. Ask the maker if it falls below 80% in the first year
 - **RAM this week:** the biggest apps over 7 days. Off until you turn it on. Windows then starts Broom for a moment every 30 minutes, and turning it off removes that task
 - **Quiet mode:** uses less power, so the device stays cooler, but apps run a bit slower. "Back to Balanced" turns it off
+
+## Safety
+
+New in 2.0. Broom only looks when you ask. It doesn't watch in the background and doesn't replace an antivirus.
+
+### Safety check
+
+It only looks. Nothing is changed, and nothing leaves the device. What needs a look comes first, and a button opens the right page of Windows.
+
+| Part | Red | Yellow | Grey, only information |
+|---|---|---|---|
+| Windows' protection | No virus protection is on, or new apps aren't checked by SmartScreen | Old virus list, updates paused, files not locked with BitLocker, firewall off, Secure Boot or Core isolation off | |
+| What starts by itself | It downloads something and runs it, hides what it runs, or runs from Temp, Downloads or the Public folder. Or its file was changed after its company signed it | The same, but turned off | Its program is gone, or it doesn't say who made it |
+| Internet settings | A well-known website is sent somewhere else in the file "hosts" | A proxy is on, or work or school manages the device | Other websites in "hosts" |
+
+With Bitdefender or another antivirus on, Defender is off. That's fine and shows green. A part that Windows only shows to an administrator is left out.
+
+### Virus scan
+
+- It uses **ClamAV**, a free scanner by Cisco with an open list of known viruses. Broom asks before it gets it with winget, about 220 MB. Windows asks for an administrator. You can remove it under Apps
+- The list of viruses is about 110 MB. Broom gets the newest one at most once a day, only when you scan
+- It looks at programs, installers, zip files and documents up to 100 MB in Downloads, Desktop and Documents, the main program of each app, and what starts by itself. docx, xlsx and pptx are left out, because they can't hold a program
+- Files that are only in the cloud are skipped, and so is what programming tools make by themselves
+- Your own files can go to the Recycle Bin, one by one. For a virus in an app, Broom offers to remove the app
+- It uses 1 to 3 GB of RAM meanwhile. You can stop it any time
+- ClamAV can be wrong. Let your antivirus look at the file too before you remove an app
+- If ClamAV fails, Broom says so. It never calls that clean
 
 ## Reminders
 
@@ -198,3 +242,4 @@ You can click anywhere on a row to open it, not only on its button.
 | 1.7 | 23 Dec 2026 | Whole rows can be clicked, Undo for startup, Bigger text, Tick the safe ones, last check on Home, clearer names |
 | 1.8 | 24 Dec 2026 | ASUS, NVIDIA and cooling apps are protected, tips fit desktops, proper startup names, more Windows 10 apps can be removed. Not released by itself, it is part of 1.9 |
 | 1.9 | 24 Dec 2026 | For Windows 10 and 11 laptops and desktops of any maker. Asks for permission on the first start, "This Device" and Account show the real details, Power instead of Battery without one, tools of 16 PC makers protected. Windows asks for permission where a step needs it, Big files over 1 GB and 10 GB, and Broom can update itself |
+| 2.0 | 26 Dec 2026 | The new page Safety, with a safety check and a virus scan with ClamAV. One page asks for all permissions, and one yes in Windows counts until Broom closes. Broom asks at the start if a permission is missing. Every running app is in the list on Health, and long file lists have Show more. Files of projects are left out or marked |

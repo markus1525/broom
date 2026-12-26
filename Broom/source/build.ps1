@@ -5,6 +5,8 @@ $src = $PSScriptRoot
 $out = Split-Path $src
 $fw = 'C:\Windows\Microsoft.NET\Framework64\v4.0.30319'
 Add-Type -AssemblyName System.Drawing
+(New-Object Xml.XmlDocument).Load("$src\Broom.xaml") # the compiler doesn't look inside the page layout, so a broken one stops here
+if (-not $?) { exit 1 }
 
 # Icon: a cream cat face on night blue, in the sizes Windows uses
 $pngs = foreach ($n in 16, 24, 32, 48, 64, 256) {
@@ -28,5 +30,5 @@ foreach ($p in $pngs) { $w.Write([byte[]]$p[1]) }
 [IO.File]::WriteAllBytes("$src\Broom.ico", $ico.ToArray())
 
 & "$fw\csc.exe" /nologo /target:winexe /optimize+ /codepage:65001 $(if ($Test) { '/define:TEST' } else { '/define:REAL' }) "/out:$out\Broom.exe" "/win32icon:$src\Broom.ico" "/resource:$src\Broom.xaml,Broom.xaml" $(Get-ChildItem "$src\art\*.jpg", "$src\art\*.png" | ForEach-Object { "/resource:$($_.FullName),$($_.Name)" }) `
-    "/lib:$fw\WPF" /r:PresentationFramework.dll /r:PresentationCore.dll /r:WindowsBase.dll "/r:$fw\System.Xaml.dll" "/r:$fw\System.Core.dll" "/r:$fw\Microsoft.CSharp.dll" "/r:$fw\System.IO.Compression.dll" "$src\Broom.cs" "$src\Health.cs" "$src\Extras.cs" "$src\Home.cs" "$src\Bin.cs" "$src\Files.cs" "$src\Tidy.cs" "$src\Tiles.cs" "$src\Makers.cs" "$src\Scene.cs" "$src\Glide.cs" "$src\Find.cs" "$src\Updates.cs" "$src\RamLog.cs" "$src\Notices.cs" "$src\Pages.cs" "$src\Welcome.cs" "$src\SelfUpdate.cs" /r:System.Management.dll /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll
+    "/lib:$fw\WPF" /r:PresentationFramework.dll /r:PresentationCore.dll /r:WindowsBase.dll "/r:$fw\System.Xaml.dll" "/r:$fw\System.Core.dll" "/r:$fw\Microsoft.CSharp.dll" "/r:$fw\System.IO.Compression.dll" "$src\Broom.cs" "$src\Health.cs" "$src\Extras.cs" "$src\Home.cs" "$src\Bin.cs" "$src\Files.cs" "$src\Tidy.cs" "$src\Tiles.cs" "$src\Makers.cs" "$src\Scene.cs" "$src\Glide.cs" "$src\Find.cs" "$src\Updates.cs" "$src\RamLog.cs" "$src\Notices.cs" "$src\Pages.cs" "$src\Welcome.cs" "$src\SelfUpdate.cs" "$src\Safe.cs" "$src\Once.cs" /r:System.Management.dll /r:System.Web.Extensions.dll /r:System.Windows.Forms.dll /r:System.Drawing.dll
 "compiler exit code $LASTEXITCODE"

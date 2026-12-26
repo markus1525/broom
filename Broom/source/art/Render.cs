@@ -87,7 +87,7 @@ static class Render {
         foreach (int a in new[] { -1, 1 }) foreach (int b in new[] { -1, 1 }) { Cyl(7.85 + a * 1.45, 2.15 + b * 1.45, 0.18, 0.15, 0.07, 0.03, metal, 1); }
         for (int i = 0; i < 11; i++) for (int j = 0; j < 7; j++) { double r = 0.42 + j * 0.145, a = i * 2 * Math.PI / 11 + j * 0.115, yaw = a * 180 / Math.PI + 38; var p = Box(7.85 + r * Math.Cos(a), 2.15 + r * Math.Sin(a), 0.3, 0.24, 0.05, 0.28, 0.02, acc, 1, yaw); V t = (p.Z + p.Y * 0.55).N; p.Y = t.Cross(p.X); p.Z = t; p.Bound(); }
         if (!noHub) { Cyl(7.85, 2.15, 0.26, 0.46, 0.42, 0.09, metal, 1); Cyl(7.85, 2.15, 0.66, 0.26, 0.05, 0.02, acc, 1); }
-        foreach (double k in new[] { 0.0, 0.3 }) { Cap(C(6.05 + k, 4.2, 0.36), C(6.05 + k, 3.5 - k, 0.36), 0.11, copper, 1); Cap(C(6.05 + k, 3.5 - k, 0.36), C(6.75 + k * 0.6, 3.05 - k, 0.36), 0.11, copper, 1); }
+        if (!noHub) foreach (double k in new[] { 0.0, 0.3 }) { Cap(C(6.05 + k, 4.2, 0.36), C(6.05 + k, 3.5 - k, 0.36), 0.11, copper, 1); Cap(C(6.05 + k, 3.5 - k, 0.36), C(6.75 + k * 0.6, 3.05 - k, 0.36), 0.11, copper, 1); }
 
         // 2 startup: a power button
         Cyl(2.1, 2.1, 0, 1.45, 0.22, 0.08, grey, 2); Ring(2.1, 2.1, 0.27, 1.24, 0.09, acc, 2); Cyl(2.1, 2.1, 0.2, 1.17, 0.5, 0.14, metal, 2); Cyl(2.1, 2.1, 0.66, 0.97, 0.1, 0.04, chip, 2);
@@ -177,7 +177,7 @@ static class Render {
         foreach (string theme in new[] { "dark", "light" }) foreach (var s in states) { string n = theme + "-" + s.Item1; if (only != "" && !only.Split(',').Contains(n)) continue; var clock = System.Diagnostics.Stopwatch.StartNew(); light = theme == "light"; lit = s.Item1 != "off"; accent = s.Item2; glow = light ? 0.14 : 0.4; Board(); Picture(Path.Combine(to, n), U, 295 * q, 40 * q, w, h, spp, true, out al);
             if (n == "dark-off") { Save(Path.Combine(to, "alpha.png"), w, h, i => (uint)al[i] << 24 | 0xFFFFFFu, false); for (int p = 0; p < 6; p++) { var m = Mask(p, w, h, 34 * q); Save(Path.Combine(to, "mask" + p + ".png"), w, h, i => (uint)(255 * m[i] * al[i] / 255.0 + 0.5) << 24 | 0xFFFFFFu, false); } }
             Console.WriteLine(n + " " + all.Count + " shapes " + clock.Elapsed.TotalSeconds.ToString("0") + " s"); }
-        if (only == "" || only == "fan") { noHub = true; foreach (string theme in new[] { "dark", "light" }) foreach (var s in states) { light = theme == "light"; lit = s.Item1 != "off"; accent = s.Item2; glow = light ? 0.14 : 0.4; Board(); Picture(Path.Combine(to, "fan-" + theme + "-" + s.Item1), U, (295 - 375) * q, (40 - 90) * q, (int)(150 * q), (int)(100 * q), spp, true, out al); } noHub = false; Console.WriteLine("fans"); }
+        if (only == "" || only == "fan") { noHub = true; foreach (string theme in new[] { "dark", "light" }) foreach (var s in states) { light = theme == "light"; lit = s.Item1 != "off"; accent = s.Item2; glow = light ? 0.14 : 0.4; Board(); Picture(Path.Combine(to, "fan-" + theme + "-" + s.Item1), U, (295 - 375) * q, (40 - 130) * q, (int)(150 * q), (int)(100 * q), spp, true, out al); } noHub = false; Console.WriteLine("fans"); }
         if (only == "" || only.Split(',').Contains("broom")) { light = true; BroomItself(); Picture(Path.Combine(to, "broom"), U * 0.8, 40 * q, 112 * q, (int)(130 * q), (int)(136 * q), spp, false, out al); } }
 
     static double[] Mask(int part, int w, int h, double reach) { // the part itself, fading out over the board around it, but never over another part

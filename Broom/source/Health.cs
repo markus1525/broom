@@ -42,7 +42,7 @@ public class OneProcess { public int Pid; public string Path = ""; public long M
 // Task: only starts through the Task Scheduler. Switches: where Windows keeps its on and off, "All:" in front of a place for everyone on this device, which only an administrator can change.
 public class StartupApp
 {
-    public string Name; public bool On, Task; public string Path = "", Lock = ""; public ImageSource Icon; public List<string> Switches = new List<string>(); public string Company = ""; public Maker Made = new Maker();
+    public string Name; public bool On, Task; public string Path = "", Lock = ""; public ImageSource Icon; public List<string> Switches = new List<string>(), Commands = new List<string>(); public string Company = ""; public Maker Made = new Maker();
     public bool CanSwitch { get { return Lock == "" && !Task && Switches.Count > 0; } }
     public bool ForAll { get { return Switches.Any(s => s.StartsWith("All:")); } }
 }
@@ -87,6 +87,7 @@ public static class Probe
         else if (Has(path, @"\\Microsoft\.YourPhone_|CrossDevice")) r = new[] { "Phone Link", "" };
         else if (Has(path + company, "bitdefender")) r = new[] { "Bitdefender", "Protects the device" };
         else if (Catalog.Antivirus(company)) r = new[] { desc, "Protects the device" };
+        else if (path.StartsWith(win, StringComparison.OrdinalIgnoreCase) && Has(path, @"\\(notepad|mspaint|win32calc|charmap|snippingtool|mstsc)\.exe$")) r = new[] { desc, "" }; // small apps the user opens, they only live in Windows' folder
         else if (path.StartsWith(win, StringComparison.OrdinalIgnoreCase) || Has(path, @"\\Windows Defender\\|\\WindowsApps\\MicrosoftWindows\.")) r = new[] { "Windows and drivers", "Needed" };
         else if (Has(path, @"\\HP\\|\\HP Inc\\|AD2F1837") || Has(company, @"^HP\b|Hewlett")) r = new[] { "HP tools", "Needed" };
         else if (Has(company, "^NVIDIA") || Has(path, @"\\NVIDIA Corporation\\|\\NVIDIACorp\.")) r = new[] { "NVIDIA tools", "Needed" };
@@ -103,7 +104,7 @@ public static class Probe
         return r;
     }
 
-    static string PathOf(int pid)
+    public static string PathOf(int pid)
     {
         IntPtr h = OpenProcess(0x1000, false, pid); if (h == IntPtr.Zero) return "";
         try { var sb = new StringBuilder(1024); uint n = 1024; return QueryFullProcessImageName(h, 0, sb, ref n) ? sb.ToString() : ""; } finally { CloseHandle(h); }
@@ -258,7 +259,7 @@ public static class Probe
             {
                 var old = list.FirstOrDefault(a => a.Name.Equals(t.Name, StringComparison.OrdinalIgnoreCase));
                 if (old == null) { list.Add(t); continue; }
-                if (old.Path == "") old.Path = t.Path;
+                if (old.Path == "") old.Path = t.Path; old.Commands.AddRange(t.Commands);
                 if (t.On && !old.On) { old.On = true; old.Task = true; }
             }
         });
@@ -279,7 +280,7 @@ public static class Probe
         foreach (string s in a.Switches.Where(x => x.StartsWith("All:")))
         {
             if (s.IndexOf('"') >= 0 || s.EndsWith("\\")) return not; // could be read as another command
-            int answer = Admin.Broom("--startup " + (on ? "on" : "off") + " \"" + s.Substring(4) + "\"");
+            int answer = Admin.Broom("startup", on ? "on" : "off", s.Substring(4));
             if (answer != 0) return answer == Admin.No ? "Permission was not given, so " + a.Name + " didn't change." : not;
         }
 #if TEST
@@ -292,6 +293,9 @@ public static class Probe
     // Runs in the copy of Broom that was given permission. Only for something that really starts with Windows, for everyone.
     public static bool SwitchForAll(string place, bool on)
     {
+#if TEST
+        if (place == "Test") return true;
+#endif
         string[] p = place.Split(new[] { '|' }, 2); if (p.Length != 2 || p[1] == "") return false;
         try
         {
@@ -396,7 +400,7 @@ public static class Probe
                 string cmd = Environment.ExpandEnvironmentVariables((k.GetValue(name) ?? "").ToString());
                 if (cmd.Trim() == "") continue;
                 string file, args; bool known = Catalog.Split(cmd, out file, out args);
-                Add(list, NameOf(cmd, name), IsOn(hive, approved, name), known ? Catalog.Runs(file, args) : "", null, (hive == RegistryHive.CurrentUser ? "" : "All:") + approved + "|" + name);
+                Add(list, NameOf(cmd, name), IsOn(hive, approved, name), known ? Catalog.Runs(file, args) : "", null, (hive == RegistryHive.CurrentUser ? "" : "All:") + approved + "|" + name).Commands.Add(cmd);
             }
         }
     }
@@ -525,7 +529,8 @@ public partial class HealthView
             {
                 Level(cpuBar, s.Cpu, 85); cpuText.Text = s.Cpu.ToString("0") + "% busy";
                 cpuApps.Children.Clear();
-                var top = s.Apps.Where(a => a.Cpu >= 1).OrderByDescending(a => a.Cpu).Take(3).ToList(); // three always fit, so the page below keeps still
+                var top = s.Apps.Where(a => a.Cpu >= 1).OrderByDescending(a => a.Cpu).ToList();
+                cpuApps.MinHeight = Math.Max(cpuApps.MinHeight, 40 * top.Count); // it only grows, so the page below keeps still
                 foreach (var a in top) cpuApps.Children.Add(Row(a.Icon, a.Name, a.Cpu.ToString("0") + "%", null));
                 if (top.Count == 0) cpuApps.Children.Add(Soft("Nothing is working hard"));
             }
@@ -620,13 +625,13 @@ public partial class HealthView
         Starting();
     }
 
-    // The battery health Broom noted, newest first. The very first note always stays in the list.
+    // The battery health Broom noted, newest first.
     void ShowMonths()
     {
         var box = Get<StackPanel>("BatMonths"); box.Children.Clear(); var all = BatteryLog.Read(); if (all.Count == 0) return;
-        all.Reverse(); var few = all.Count <= 6 ? all : all.Take(5).Concat(new[] { all[all.Count - 1] }).ToList();
+        all.Reverse();
         var head = Soft("Month by month"); head.Margin = new Thickness(0, 12, 0, 2); box.Children.Add(head);
-        foreach (var m in few)
+        foreach (var m in all)
         {
             var d = new DockPanel { MinHeight = 28 }; d.Children.Add(new TextBlock { Text = m.Key.ToString("MMM yyyy"), Width = 84, VerticalAlignment = VerticalAlignment.Center });
             var v = new TextBlock { Text = m.Value.ToString("0") + "%", FontWeight = FontWeights.SemiBold, Width = 48, TextAlignment = TextAlignment.Right, VerticalAlignment = VerticalAlignment.Center }; DockPanel.SetDock(v, Dock.Right); d.Children.Add(v);
@@ -638,7 +643,8 @@ public partial class HealthView
     void ShowApps(Snapshot s)
     {
         ramApps.Children.Clear();
-        foreach (var a in s.Apps.Take(8))
+        ramApps.Children.Add(Soft("All " + s.Apps.Count + ", the biggest first. Scroll down to see them."));
+        foreach (var a in s.Apps)
         {
             UIElement right = null; var app = a; string under = a.Lock != "" ? a.Lock : a.HasWindow ? "" : "In the background";
             if (a.Lock == "")

@@ -25,6 +25,8 @@ Adding `-Test` makes a copy for testing that only sees made-up files in a `test-
 | `Files.cs`, `Tidy.cs`, `Bin.cs` | Finding your own files, their pages, moving to the Recycle Bin |
 | `Health.cs`, `RamLog.cs` | Health and Startup pages, RAM this week |
 | `Makers.cs`, `Updates.cs` | App companies, app updates |
+| `Safe.cs` | Safety: the check, ClamAV and the page |
+| `Once.cs` | One yes for the steps that need an administrator |
 | `Notices.cs`, `Pages.cs` | Notifications and the daily look, the smaller pages |
 | `Welcome.cs` | The question on the first start |
 | `SelfUpdate.cs` | New versions of Broom itself. Its first lines say how a release must look |
@@ -69,9 +71,10 @@ Adding `-Test` makes a copy for testing that only sees made-up files in a `test-
 ## Not tested yet
 
 - [ ] Removing a real app
-- [ ] Version 1.9 on any laptop, and on Windows 11
-- [ ] Choosing No when Windows asks for an administrator. Yes worked
-- [ ] Cleaning real files, moving real files to the Recycle Bin, and ending a real app
+- [ ] Version 2.0 on any laptop, and on Windows 11
+- [ ] The virus scan on a real device. It worked with the real ClamAV on Windows Server
+- [ ] The safety check with another antivirus than Microsoft Defender
+- [ ] Cleaning real files, and ending a real app
 - [ ] The message that an older Broom is still open
 - [ ] The real tools of Dell, Lenovo, Acer, MSI, Samsung, AMD, Intel and the other makers. Only their names were tested
 - [ ] Renaming a real device while Broom is open

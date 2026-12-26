@@ -54,12 +54,15 @@ function Try-Update([string]$n, [string]$say, [int]$seconds = 20) {
 }
 $me = "$env:USERDOMAIN\$env:USERNAME"
 try { foreach ($look in 'dark', 'light') {
-    $dir = "$PSScriptRoot\$look"; "--- $look"; $before = Get-Hash; Remove-Item "$feed\log.txt", "$feed\www\*" -ErrorAction Ignore; [IO.File]::WriteAllText("$dir\update-from.txt", "http://localhost:$port/"); [IO.File]::WriteAllText("$dir\data\prefs.txt", 'agreed=yes')
+    $dir = "$PSScriptRoot\$look"; "--- $look"; $before = Get-Hash; Remove-Item "$feed\log.txt", "$feed\www\*" -ErrorAction Ignore; [IO.File]::WriteAllText("$dir\update-from.txt", "http://localhost:$port/"); [IO.File]::WriteAllText("$dir\data\prefs.txt", "agreed=yes`nadmin=each")
     New-Zip "$feed\good\Broom.exe"; Set-Release 'v9.9'
     Open-Copy; Start-Sleep -Seconds 12; Test-That 'it asks nothing by itself' ((Read-Log).Count -eq 0)
     Use-Tab 'TabSettings'; (Find-Id 'SelfSwitch').SetFocus(); Start-Sleep -Milliseconds 400; Save-View 'self-settings'
     if ($look -eq 'dark') {
-        foreach ($v in 'v1.9', 'v1.7', 'v1.8.2', 'nonsense') { Set-Release $v; Push-Check; [void](Wait-Until { (Read-Id 'Status') -match 'newest' }); Test-That "GitHub has ${v}: $(Read-Id 'Status')" ((Read-Id 'Status') -match 'newest'); Use-Tab 'TabHome' }
+        foreach ($v in 'v2.0', 'v1.9.1', 'v1.9', 'v1.7', 'v1.8.2', 'nonsense') { Set-Release $v; Push-Check; [void](Wait-Until { (Read-Id 'Status') -match 'newest' }); Test-That "GitHub has ${v}: $(Read-Id 'Status')" ((Read-Id 'Status') -match 'newest'); Use-Tab 'TabHome' }
+        # The page stays where it was. It jumped to the top in 1.9. The status line below makes 100% a little less.
+        Use-Tab 'TabSettings'; $more = (Find-Id 'More').GetCurrentPattern([Windows.Automation.ScrollPattern]::Pattern); $more.SetScrollPercent(-1, 100); Start-Sleep -Milliseconds 400; $was = $more.Current.VerticalScrollPercent; Push-Button (Find-Name 'Check for a new Broom'); Start-Sleep -Seconds 3; $now = (Find-Id 'More').GetCurrentPattern([Windows.Automation.ScrollPattern]::Pattern).Current.VerticalScrollPercent
+        Test-That "Settings stays where it was ($([int]$was) to $([int]$now))" ($was -gt 50 -and [Math]::Abs($was - $now) -lt 15); Use-Tab 'TabHome'
         foreach ($x in @('403', 'only some checks'), @('429', 'only some checks'), @('500', 'problem right now'), @('404', 'no version')) { [IO.File]::WriteAllText("$feed\www\code.txt", $x[0]); Push-Check; [void](Wait-Until { (Read-Id 'Status') -match $x[1] }); Test-That "error $($x[0]): $(Read-Id 'Status')" ((Read-Id 'Status') -match $x[1]); Use-Tab 'TabHome' }; Remove-Item "$feed\www\code.txt"
         [IO.File]::WriteAllText("$feed\www\latest", '<html>'); Push-Check; [void](Wait-Until { (Read-Id 'Status') -match 'understand' }); Test-That "a strange answer: $(Read-Id 'Status')" ((Read-Id 'Status') -match 'understand'); Use-Tab 'TabHome'
         [IO.File]::WriteAllText("$dir\update-from.txt", 'http://localhost:8199/'); Push-Check; [void](Wait-Until { (Read-Id 'Status') -match 'internet connection' }); Test-That "no connection: $(Read-Id 'Status')" ((Read-Id 'Status') -match 'internet connection'); [IO.File]::WriteAllText("$dir\update-from.txt", "http://localhost:$port/"); Use-Tab 'TabHome'
@@ -78,7 +81,7 @@ try { foreach ($look in 'dark', 'light') {
     } else {
         # By itself, once a day, after a yes.
         (Find-Id 'SelfSwitch').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle(); Start-Sleep -Milliseconds 500; Save-View 'self-ask'; Push-Button (Find-Id 'SheetNo'); Test-That 'Cancel leaves it off' ((Find-Id 'SelfSwitch').GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Current.ToggleState -eq 'Off' -and (Read-Log).Count -eq 0)
-        [IO.File]::WriteAllText("$dir\data\prefs.txt", "agreed=yes`r`nselfcheck=on"); $p.Kill(); [void]$p.WaitForExit(5000); Open-Copy; $offered = Wait-Until { (Read-Id 'Status') -match '9\.9 is ready' }; Test-That "by itself: $(Read-Id 'Status')" $offered; Save-View 'self-offer'; Test-That 'only one question' ((Read-Log).Count -eq 1)
+        [IO.File]::WriteAllText("$dir\data\prefs.txt", "agreed=yes`r`nadmin=each`r`nselfcheck=on"); $p.Kill(); [void]$p.WaitForExit(5000); Open-Copy; $offered = Wait-Until { (Read-Id 'Status') -match '9\.9 is ready' }; Test-That "by itself: $(Read-Id 'Status')" $offered; Save-View 'self-offer'; Test-That 'only one question' ((Read-Log).Count -eq 1)
         $p.Kill(); [void]$p.WaitForExit(5000); Open-Copy; Start-Sleep -Seconds 8; Test-That 'not again on the same day' ((Read-Log).Count -eq 1)
     }
     # The full update.
@@ -107,6 +110,6 @@ try { foreach ($look in 'dark', 'light') {
     Get-Mine | ForEach-Object { $_.Kill(); [void]$_.WaitForExit(5000) }
 } } finally {
     $job | Remove-Job -Force
-    foreach ($look in 'dark', 'light') { $dir = "$PSScriptRoot\$look"; icacls $dir /remove:d $me | Out-Null; Get-Mine | ForEach-Object { $_.Kill(); [void]$_.WaitForExit(5000) }; Copy-Item "$PSScriptRoot\build\Broom.exe" "$dir\Broom.exe" -Force; Remove-Item "$dir\update-from.txt", "$dir\version.txt", "$dir\extra.txt", "$dir\Broom-old.exe", "$dir\data\ram.txt" -ErrorAction Ignore; [IO.File]::WriteAllText("$dir\data\prefs.txt", 'agreed=yes') }
+    foreach ($look in 'dark', 'light') { $dir = "$PSScriptRoot\$look"; icacls $dir /remove:d $me | Out-Null; Get-Mine | ForEach-Object { $_.Kill(); [void]$_.WaitForExit(5000) }; Copy-Item "$PSScriptRoot\build\Broom.exe" "$dir\Broom.exe" -Force; Remove-Item "$dir\update-from.txt", "$dir\version.txt", "$dir\extra.txt", "$dir\Broom-old.exe", "$dir\data\ram.txt" -ErrorAction Ignore; [IO.File]::WriteAllText("$dir\data\prefs.txt", "agreed=yes`nadmin=each") }
     Remove-Item $feed -Recurse -Force -ErrorAction Ignore
 }

@@ -130,7 +130,7 @@ public class Scene
     {
         var o = P(7.85, 2.15, 0.45); var m = new Matrix(0.866 * U, 0.5 * U, -0.866 * U, 0.5 * U, o.X, o.Y); var back = m; back.Invert();
         var turn = new TransformGroup(); turn.Children.Add(new MatrixTransform(back)); turn.Children.Add(spin); turn.Children.Add(new MatrixTransform(m));
-        var blades = new Canvas { Clip = Disc(0.45, 1.36), RenderTransform = turn }; blades.Children.Add(Place(Read("fan-" + (light ? "light-" : "dark-") + state + ".jpg"), Left + 375, Top + 90, 150, 100)); c.Children.Add(blades);
+        var blades = new Canvas { Clip = Disc(0.45, 1.36), RenderTransform = turn }; blades.Children.Add(Place(Read("fan-" + (light ? "light-" : "dark-") + state + ".jpg"), Left + 375, Top + 130, 150, 100)); c.Children.Add(blades);
         var hub = new Canvas { Clip = new CombinedGeometry(GeometryCombineMode.Union, Disc(0.68, 0.45), Disc(0.44, 0.45)) }; hub.Children.Add(Cut(colour, alpha, w, h)); c.Children.Add(hub);
     }
 

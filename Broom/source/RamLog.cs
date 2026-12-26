@@ -87,7 +87,7 @@ public partial class HealthView
         try
         {
             PutWeek(); int looks = 0; DateTime since = DateTime.Now; var apps = store();
-            var top = await Task.Run(() => { RamLog.Note(); return RamLog.Week(out looks, out since).Take(5).ToList(); });
+            var top = await Task.Run(() => { RamLog.Note(); return RamLog.Week(out looks, out since).ToList(); });
             var box = Get<StackPanel>("WeekApps"); box.Children.Clear(); double most = top.Count == 0 ? 1 : Math.Max(1, top.Max(u => u.Average));
             foreach (var u in top)
             {

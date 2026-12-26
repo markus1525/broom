@@ -123,7 +123,7 @@
       <Setter Property="Foreground" Value="{DynamicResource Soft}"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FontSize" Value="12"/><Setter Property="Margin" Value="0,0,0,2"/><Setter Property="FocusVisualStyle"><Setter.Value><Style><Setter Property="Control.Template"><Setter.Value><ControlTemplate><Border Margin="5,-1" CornerRadius="11" BorderThickness="2" BorderBrush="{DynamicResource Ring}"/></ControlTemplate></Setter.Value></Setter></Style></Setter.Value></Setter>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="RadioButton">
-        <Grid Background="Transparent" Height="52">
+        <Grid Background="Transparent" Height="47">
           <Border x:Name="B" CornerRadius="10" Margin="7,0" Background="Transparent"/>
           <Border x:Name="Mark" Width="3" Height="26" CornerRadius="1.5" HorizontalAlignment="Left" Margin="1,0,0,0" Background="{DynamicResource Bar}" Visibility="Hidden"/>
           <StackPanel VerticalAlignment="Center">
@@ -236,6 +236,7 @@
           <RadioButton x:Name="TabMine" GroupName="Tabs" Style="{StaticResource Nav}" Tag="&#xE71D;" Content="Apps"/>
           <RadioButton x:Name="TabStart" GroupName="Tabs" Style="{StaticResource Nav}" Tag="&#xE7E8;" Content="Startup"/>
           <RadioButton x:Name="TabHealth" GroupName="Tabs" Style="{StaticResource Nav}" Tag="&#xE95E;" Content="Health"/>
+          <RadioButton x:Name="TabSafety" GroupName="Tabs" Style="{StaticResource Nav}" Tag="&#xEA18;" Content="Safety"/>
           <RadioButton x:Name="TabHistory" GroupName="Tabs" Style="{StaticResource Nav}" Tag="&#xE81C;" Content="History"/>
           <RadioButton x:Name="TabPc" GroupName="Tabs" Style="{StaticResource Nav}" Tag="&#xE7F8;" Content="This Device"/>
         </StackPanel></ScrollViewer>
@@ -433,17 +434,6 @@
                 <TextBlock x:Name="RamHint" Style="{StaticResource Note}" Margin="0,0,0,8"/>
                 <StackPanel x:Name="RamApps"/>
               </StackPanel></Border>
-              <Border x:Name="WeekCard" Style="{StaticResource Card}"><StackPanel>
-                <DockPanel><CheckBox x:Name="WeekSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="Note RAM use this week" VerticalAlignment="Center" Margin="0,-9,-14,-9"/><TextBlock Text="RAM this week" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/></DockPanel>
-                <TextBlock x:Name="WeekHint" Style="{StaticResource Note}" Margin="0,4,0,6"/>
-                <StackPanel x:Name="WeekApps"/>
-              </StackPanel></Border>
-              <Border x:Name="BatCard" Style="{StaticResource Card}"><StackPanel>
-                <DockPanel><TextBlock x:Name="BatText" DockPanel.Dock="Right" Text="Checking…" FontWeight="SemiBold" VerticalAlignment="Center"/><TextBlock Text="Battery health" Style="{StaticResource CardTitle}"/></DockPanel>
-                <ProgressBar x:Name="BatBar" AutomationProperties.Name="Battery health compared with new"/>
-                <TextBlock x:Name="BatHint" Style="{StaticResource Note}"/>
-                <StackPanel x:Name="BatMonths"/>
-              </StackPanel></Border>
             </StackPanel>
             <StackPanel Grid.Column="1">
               <Border Style="{StaticResource Card}"><StackPanel>
@@ -463,6 +453,17 @@
                 <ProgressBar x:Name="DiskBar" AutomationProperties.Name="Storage in use"/>
                 <TextBlock x:Name="BinText" Style="{StaticResource Note}"/>
                 <Button x:Name="StorageButton" Content="Open Windows cleanup" Style="{StaticResource Small}" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+              </StackPanel></Border>
+              <Border x:Name="BatCard" Style="{StaticResource Card}"><StackPanel>
+                <DockPanel><TextBlock x:Name="BatText" DockPanel.Dock="Right" Text="Checking…" FontWeight="SemiBold" VerticalAlignment="Center"/><TextBlock Text="Battery health" Style="{StaticResource CardTitle}"/></DockPanel>
+                <ProgressBar x:Name="BatBar" AutomationProperties.Name="Battery health compared with new"/>
+                <TextBlock x:Name="BatHint" Style="{StaticResource Note}"/>
+                <StackPanel x:Name="BatMonths"/>
+              </StackPanel></Border>
+              <Border x:Name="WeekCard" Style="{StaticResource Card}"><StackPanel>
+                <DockPanel><CheckBox x:Name="WeekSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="Note RAM use this week" VerticalAlignment="Center" Margin="0,-9,-14,-9"/><TextBlock Text="RAM this week" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/></DockPanel>
+                <TextBlock x:Name="WeekHint" Style="{StaticResource Note}" Margin="0,4,0,6"/>
+                <StackPanel x:Name="WeekApps"/>
               </StackPanel></Border>
             </StackPanel>
           </Grid>

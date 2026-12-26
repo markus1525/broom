@@ -28,7 +28,7 @@ try {
         Use-Tab 'TabStorage'; Click-At (Find-Name 'Old and forgotten files'); $q = Read-Id 'SheetTitle'; Test-That "click on a Storage row opens its notice ($q)" ($q -eq 'Look through Downloads?')
         $n = Find-Id 'SheetNo'; if ($n) { Push-Button $n }
         Use-Tab 'TabSettings'; Push-Button (Find-Name 'About Broom' | ForEach-Object { $root.FindFirst($TS::Descendants, (New-Object Windows.Automation.AndCondition ((New-Object Windows.Automation.PropertyCondition ($A::NameProperty, 'About Broom')), (New-Object Windows.Automation.PropertyCondition ($A::ControlTypeProperty, [Windows.Automation.ControlType]::Button)))) ) })
-        Test-That "About opened" ([bool](Find-Name 'Broom 1.9')); Save-View 'v-about'
+        Test-That "About opened" ([bool](Find-Name 'Broom 2.0')); Save-View 'v-about'
         if (Test-Front) { [Windows.Forms.SendKeys]::SendWait('%{LEFT}'); Start-Sleep -Milliseconds 400; Test-That 'Alt+Left goes back to Settings' (Test-Tab 'TabSettings') } else { 'not in front: Alt+Left not tested' }
     } else { 'not in front: clicks not tested' }
 

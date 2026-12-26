@@ -104,6 +104,12 @@ public static class Colours
     public static string BarOf(int level) { return level == 0 ? "Bar" : level == 1 ? "CareBar" : "Warn"; }
     public static string Sign(int level) { return level == 0 ? "\uE73E" : level == 1 ? "\uE7BA" : "\uE783"; }
 
+    // Gives the card of a result the colour of what it means. "sign" is its symbol, or null when it shows an app.
+    public static void Result(Border card, TextBlock title, TextBlock sign, int level)
+    {
+        string kind = Of(level); if (level > 0) Paint(title, kind); card.SetResourceReference(Border.BackgroundProperty, kind + "Tint"); card.SetResourceReference(Border.BorderBrushProperty, kind + "Edge"); if (sign != null) Paint(sign, kind);
+    }
+
     // Gives text a named colour that follows the switch.
     public static TextBlock Paint(TextBlock t, string name) { t.SetResourceReference(TextBlock.ForegroundProperty, name); return t; }
 }
@@ -508,7 +514,7 @@ public static class AppUsage
     }
 }
 
-// A step that needs an administrator. Windows asks its own question for that one step, and Broom itself keeps running without those rights.
+// A step that needs an administrator. Windows asks its own question for that one step, or once for all of them (Once.cs). Broom's window keeps running without those rights.
 public static class Admin
 {
     public const int No = 1223; // Windows' number for "the user said no"
@@ -524,10 +530,16 @@ public static class Admin
 #endif
     }
 
-    public static int Broom(string args) { return Run(System.Reflection.Assembly.GetExecutingAssembly().Location, args); }
+    static int Answer(string said) { int code; return said == null ? No : int.TryParse(said, out code) ? code : 1; }
+
+    // "keys" with the entries, or "startup" with on or off and the place.
+    public static int Broom(string step, params string[] words)
+    {
+        return Once.On ? Answer(Once.Ask(new[] { step }.Concat(words).ToArray())) : Run(System.Reflection.Assembly.GetExecutingAssembly().Location, (step == "keys" ? "--remove-keys" : "--startup") + " " + string.Join(" ", words.Select(x => "\"" + x + "\"")));
+    }
 
     // Without "force" it's the same as clicking an app's X.
-    public static int Stop(IEnumerable<int> pids, bool force) { return Run(Path.Combine(Environment.SystemDirectory, "taskkill.exe"), (force ? "/F " : "") + string.Join(" ", pids.Select(p => "/PID " + p))); }
+    public static int Stop(IEnumerable<int> pids, bool force) { return Once.On ? Answer(Once.Ask(new[] { "stop", force ? "force" : "ask" }.Concat(pids.Select(p => p.ToString())).ToArray())) : Run(Path.Combine(Environment.SystemDirectory, "taskkill.exe"), (force ? "/F " : "") + string.Join(" ", pids.Select(p => "/PID " + p))); }
 }
 
 // Registry entries an app left behind. Only exact names, only below SOFTWARE, and never without a saved copy.
@@ -607,7 +619,7 @@ public static class RegistryLeft
         var ready = items.Where(i => Allowed(i) && Exists(i) && Backup(i, app)).ToList();
         foreach (string i in ready.Where(x => x.StartsWith("HKCU"))) try { Registry.CurrentUser.DeleteSubKeyTree(i.Substring(5), false); } catch { }
         var whole = ready.Where(x => x.StartsWith("HKLM")).ToList();
-        Refused = whole.Count > 0 && Admin.Broom("--remove-keys " + string.Join(" ", whole.Select(x => "\"" + x + "\""))) == Admin.No;
+        Refused = whole.Count > 0 && Admin.Broom("keys", whole.ToArray()) == Admin.No;
         return ready.Where(i => !Exists(i)).ToList();
     }
 
@@ -681,10 +693,10 @@ public static class StartupTasks
                     starts = true; on = on || (bool)g.Enabled;
                 }
                 if (!starts) continue;
-                string path = "", args = "";
-                foreach (dynamic a in task.Definition.Actions) if ((int)a.Type == 0) { path = (string)a.Path ?? ""; args = (string)a.Arguments ?? ""; break; }
+                string path = "", args = ""; var commands = new List<string>();
+                foreach (dynamic a in task.Definition.Actions) if ((int)a.Type == 0) { string file = (string)a.Path ?? "", with = (string)a.Arguments ?? ""; if (commands.Count == 0) { path = file; args = with; } commands.Add("\"" + file.Trim('"') + "\" " + with); }
                 path = Environment.ExpandEnvironmentVariables(path).Trim('"');
-                list.Add(new StartupApp { Name = nameOf(path, (string)task.Name), On = on && (bool)task.Enabled, Task = true, Path = Catalog.Runs(path, Environment.ExpandEnvironmentVariables(args)) });
+                list.Add(new StartupApp { Name = nameOf(path, (string)task.Name), On = on && (bool)task.Enabled, Task = true, Path = Catalog.Runs(path, Environment.ExpandEnvironmentVariables(args)), Commands = commands });
             }
             catch { }
         foreach (dynamic f in folder.GetFolders(0))

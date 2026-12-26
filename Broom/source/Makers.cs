@@ -229,7 +229,7 @@ public static class Makers
             try
             {
                 if (s.Made.Level != Trust.NotChecked || s.Path == "") continue; // Store apps are already known
-                string file = s.Path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? Target(s.Path) : s.Path; if (file == "" || !File.Exists(file)) continue;
+                string file = s.Path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) ? Target(s.Path)[0] : s.Path; if (file == "" || !File.Exists(file)) continue;
                 s.Company = Catalog.Named(FileVersionInfo.GetVersionInfo(file).CompanyName);
                 string key = file + " " + Stamp(file); Maker m; lock (seen) if (!seen.TryGetValue(key, out m)) m = null;
                 if (m == null) { m = OfFile(file, s.Company); lock (seen) seen[key] = m; }
@@ -238,10 +238,11 @@ public static class Makers
             catch { }
     }
 
-    static string Target(string shortcut)
+    // The program a shortcut opens, and what it gets told.
+    public static string[] Target(string shortcut)
     {
-        Type t = Type.GetTypeFromProgID("WScript.Shell"); if (t == null) return "";
-        dynamic shell = Activator.CreateInstance(t); return (string)shell.CreateShortcut(shortcut).TargetPath ?? "";
+        Type t = Type.GetTypeFromProgID("WScript.Shell"); if (t == null) return new[] { "", "" };
+        dynamic shell = Activator.CreateInstance(t); dynamic to = shell.CreateShortcut(shortcut); return new[] { (string)to.TargetPath ?? "", (string)to.Arguments ?? "" };
     }
 
     // ---- the words in the panel about one app

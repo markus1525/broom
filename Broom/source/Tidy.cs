@@ -39,7 +39,7 @@ public partial class HomeView
     }
 
     Tool tool; List<Choice> found = new List<Choice>(); readonly List<CheckBox> picks = new List<CheckBox>();
-    volatile bool stop; bool looking, here; int pageNumber;
+    volatile bool stop; bool looking, here; int pageNumber, more = 1;
 
     static List<Tool> Tools()
     {
@@ -68,8 +68,8 @@ public partial class HomeView
     void SetUpPicks()
     {
         Get<Button>("PickMove").Click += delegate { AskMove(); };
-        Get<Button>("PickExtra").Click += delegate { // everything but the first of each set, which is the one worth keeping
-            foreach (var g in picks.GroupBy(b => ((Choice)b.Tag).Keep)) { var l = g.ToList(); l[0].IsChecked = false; foreach (var b in l.Skip(1)) b.IsChecked = true; }
+        Get<Button>("PickExtra").Click += delegate { // everything but the first of each set, which is the one worth keeping, and nothing from a project or an app
+            foreach (var g in picks.GroupBy(b => ((Choice)b.Tag).Keep)) { var l = g.Where(b => !((Choice)b.Tag).Needed).ToList(); if (l.Count == 0) continue; l[0].IsChecked = false; foreach (var b in l.Skip(1)) b.IsChecked = true; }
         };
     }
 
@@ -108,7 +108,7 @@ public partial class HomeView
     async void Run(Tool t)
     {
         if (busy) return;
-        tool = t; step = 0; var got = await Looking(t.Page, t.Go);
+        tool = t; step = 0; more = 1; var got = await Looking(t.Page, c => Personal.Mark(t.Go(c), Personal.OwnFolders()));
         if (got != null) { found = got; ShowFound(); }
     }
 
@@ -116,20 +116,20 @@ public partial class HomeView
 
     void ShowFound()
     {
-        rows.Children.Clear(); picks.Clear(); int page = ++pageNumber; var pictures = new List<KeyValuePair<Image, string>>(); var t = tool;
+        rows.Children.Clear(); picks.Clear(); int page = ++pageNumber, most; var pictures = new List<KeyValuePair<Image, string>>(); var t = tool; most = t.Most * more;
         pageNote.Text = (found.Count == 0 ? t.None : t.Tip + " Ticked files go to the Recycle Bin.") + Personal.ClosedNote;
         if (t.Sizes && found.Count > 0) { SizeRow(); if (!found.Any(Fits)) pageNote.Text = "You have no files over " + StepNames[step] + " there. Choose a smaller size." + Personal.ClosedNote; }
         var groups = found.Where(Fits).GroupBy(c => c.Group).ToList();
-        foreach (var g in t.Sets ? groups.Take(t.Most) : groups)
+        foreach (var g in t.Sets ? groups.Take(most) : groups)
         {
-            var all = g.ToList(); var shown = t.Sets ? all : all.Take(t.Most).ToList(); var mine = new List<CheckBox>(); long sum = all.Sum(c => c.Bytes);
+            var all = g.ToList(); var shown = t.Sets ? all : all.Take(most).ToList(); var mine = new List<CheckBox>(); long sum = all.Sum(c => c.Bytes);
             string name = !t.Sets ? g.Key : t.Pictures ? Count(all.Count, "photo", "photos") + " that look alike" : all[0].Name;
             string about = t.Sets && !t.Pictures ? all.Count + " copies, " + Folders.Text(all[0].Bytes) + " each" : (t.Sets ? "" : Count(all.Count, "item", "items")) + (sum == 0 ? "" : (t.Sets ? "" : ", ") + Folders.Text(sum));
             var head = new DockPanel { Margin = new Thickness(0, rows.Children.Count == 0 ? 4 : 18, 12, 8) };
-            if (!t.Sets && shown.Count > 1)
+            if (!t.Sets && shown.Count(c => !c.Needed) > 1)
             {
                 var every = new Button { Content = "Tick all", Style = (Style)win.FindResource("Small"), VerticalAlignment = VerticalAlignment.Center }; AutomationProperties.SetName(every, "Tick all: " + name);
-                every.Click += delegate { bool on = mine.Any(b => b.IsEnabled && b.IsChecked != true); foreach (var b in mine) if (b.IsEnabled) b.IsChecked = on; };
+                every.Click += delegate { var those = mine.Where(b => b.IsEnabled && !((Choice)b.Tag).Needed).ToList(); bool on = those.Any(b => b.IsChecked != true); foreach (var b in those) b.IsChecked = on; };
                 DockPanel.SetDock(every, Dock.Right); head.Children.Add(every);
             }
             var words = new StackPanel(); var title = Heading(name, 0); title.Margin = new Thickness(0); words.Children.Add(title);
@@ -142,10 +142,22 @@ public partial class HomeView
             }
             else foreach (var c in shown) rows.Children.Add(FileRow(c, t.Sets, mine));
             picks.AddRange(mine);
-            if (shown.Count < all.Count) rows.Children.Add(More("Only the first " + shown.Count + " are shown. Move some, and the next ones appear."));
+            if (shown.Count < all.Count) rows.Children.Add(ShowMore(all.Count - shown.Count, name));
         }
-        if (t.Sets && groups.Count > t.Most) rows.Children.Add(More("Only the " + t.Most + " biggest groups of " + groups.Count + " are shown. Move some, and the next ones appear."));
+        if (t.Sets && groups.Count > most) rows.Children.Add(ShowMore(groups.Count - most, "groups"));
         Bar(here); Counted(); LoadPictures(page, pictures);
+    }
+
+    // The next part of a long list. What was ticked stays ticked, and the keyboard goes to the first new one.
+    Button ShowMore(int left, string of)
+    {
+        var b = new Button { Content = "Show more (" + left + " left)", Style = (Style)win.FindResource("Small"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 12, 0, 0) }; AutomationProperties.SetName(b, b.Content + ": " + of);
+        b.Click += delegate {
+            if (busy) return; var had = picks.ToDictionary(p => (Choice)p.Tag, p => p.IsChecked == true); var pane = Get<ScrollViewer>("Storage"); double at = pane.VerticalOffset;
+            more *= 3; ShowFound(); foreach (var p in picks) { bool on; if (had.TryGetValue((Choice)p.Tag, out on) && on) p.IsChecked = true; }
+            pane.UpdateLayout(); pane.ScrollToVerticalOffset(at); var next = picks.FirstOrDefault(p => !had.ContainsKey((Choice)p.Tag)); if (next != null) next.Focus();
+        };
+        return b;
     }
 
     TextBlock More(string text) { return new TextBlock { Text = text, Style = (Style)win.FindResource("Note"), Margin = new Thickness(0, 12, 12, 0) }; }
@@ -238,7 +250,7 @@ public partial class HomeView
         if (tool.Sets) found.RemoveAll(c => alone.Contains(c.Keep)); else foreach (var c in found) if (alone.Contains(c.Keep)) c.Keep = "";
         if (last != null) { last.Junk.RemoveAll(j => j.Bin); last.Junk.AddRange(Cleaner.RecycleBin()); }
         ShowFound(); // also says what is left
-        Action<string> tellEnd = delegate(string t) { if (ok > 0) Offer.Make(t, "Open Recycle Bin", delegate { Open("shell:RecycleBinFolder"); }); else say(t); };
+        Action<string> tellEnd = delegate(string t) { if (ok < picked.Count && Notices.Guarded) Offer.Make(t + " Windows protects your folders.", "Allow Broom", delegate { Open("windowsdefender://threat"); }); else if (ok > 0) Offer.Make(t, "Open Recycle Bin", delegate { Open("shell:RecycleBinFolder"); }); else say(t); };
         tellEnd((ok == picked.Count ? "Moved to the Recycle Bin." : ok + " of " + picked.Count + " were moved. The rest are still there, because they're in use or Windows had no permission to move them.") + (changed > 0 ? " " + changed + " changed since Broom looked, so they were left alone." : "") + failed);
     }
 

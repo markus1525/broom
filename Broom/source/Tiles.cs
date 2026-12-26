@@ -38,6 +38,8 @@ public partial class HomeView
         Tile(g, "Start", "\uE7E8", "Startup apps", "Turn off extras", delegate { go("Start"); });
 
         g = Group(box, "Health and upkeep");
+        Tile(g, "Safety", "\uEA18", "Safety check", "Gaps and odd startup apps", delegate { Safety(false); });
+        Tile(g, "Virus", "\uEBE8", "Virus scan", "With ClamAV", delegate { Safety(true); });
         Tile(g, "Ram", "\uE950", "What's running", "RAM and processor", delegate { go("Health"); });
         Tile(g, "RamWeek", "\uE9D2", "RAM this week", "The biggest apps", RamWeek);
         Tile(g, "Quiet", "\uE708", "Quiet mode", "Cooler, a bit slower", AskQuiet);
@@ -128,6 +130,9 @@ public partial class HomeView
         if (last != null) last.Mode = Probe.PowerMode();
         States();
     }
+
+    public Action<bool> Safety = delegate { }; // true for the virus scan
+    public void Line(string key, string text) { lines[key].Text = text; }
 
     void AskQuiet()
     {

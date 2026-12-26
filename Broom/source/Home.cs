@@ -475,8 +475,7 @@ public partial class HomeView
         }
         var pic = AppIcons.Tile(win, f.Icon, f.App, f.App == "" ? f.Symbol : "", 34); d.Children.Add(pic);
         var words = Words(f.Title, f.Note, false); d.Children.Add(words); var card = Card(d); if (!f.Fact && !f.Bad) { if (f.Whole && end != null) global::Whole.Row(card, end); return card; }
-        string kind = Colours.Of(f.Level); if (f.Bad) Colours.Paint((TextBlock)words.Children[0], kind); card.SetResourceReference(Border.BackgroundProperty, kind + "Tint"); card.SetResourceReference(Border.BorderBrushProperty, kind + "Edge");
-        if (f.App == "" && f.Icon == null) Colours.Paint((TextBlock)((Grid)pic).Children[0], kind); return card;
+        Colours.Result(card, (TextBlock)words.Children[0], f.App == "" && f.Icon == null ? (TextBlock)((Grid)pic).Children[0] : null, f.Level); return card;
     }
 
     Border Card(UIElement inside) { return new Border { Style = (Style)win.FindResource("Card"), Child = inside }; }

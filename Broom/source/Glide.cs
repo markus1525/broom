@@ -28,6 +28,12 @@ public static class Glide
             double step = lines < 0 ? v.ViewportHeight * 0.9 : lines * 36; // one click of a mouse wheel is 120
             By(v, -e.Delta / 120.0 * step, e.Delta % 120 == 0 ? 0.08 : 0.035); e.Handled = true;
         };
+        // The keys for a whole page also work when nothing on the page has been chosen yet.
+        win.PreviewKeyDown += delegate(object o, KeyEventArgs e) {
+            if ((e.Key != Key.PageDown && e.Key != Key.PageUp) || Keyboard.Modifiers != ModifierKeys.None || Around(Keyboard.FocusedElement as DependencyObject) != null) return;
+            var v = new[] { "Home", "Storage", "Startup", "Health", "More", "History" }.Select(n => win.FindName(n) as ScrollViewer).FirstOrDefault(x => x != null && x.IsVisible && x.IsEnabled && x.ScrollableHeight > 0); if (v == null) return;
+            By(v, v.ViewportHeight * (e.Key == Key.PageDown ? 0.9 : -0.9), 0.08); e.Handled = true;
+        };
         win.ManipulationBoundaryFeedback += delegate(object o, ManipulationBoundaryFeedbackEventArgs e) { e.Handled = true; }; // a finger at the end of a page doesn't pull the whole window
     }
 
