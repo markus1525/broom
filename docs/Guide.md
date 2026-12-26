@@ -179,7 +179,7 @@ You can click anywhere on a row to open it, not only on its button.
 ## Go back to an older version
 
 1. Close Broom
-2. Open `Older versions/Broom-1.7` in this repository and download its `Broom.exe`
+2. Download `Broom-1.7.zip` from [the 1.7 release](https://github.com/markus1525/broom/releases/tag/v1.7), unzip it and take its `Broom.exe`
 3. Copy it over the one you use
 4. Keep the `data` folder, so your settings and history stay
 

@@ -205,7 +205,6 @@ Broom is written in C# and WPF on .NET Framework 4.8. It builds with the compile
 |---|---|
 | `Broom` | Version 1.9: the app, its font and the source code |
 | `Broom tests` | Test scripts. Read their `README.md` first |
-| `Older versions` | 1.1 to 1.7, each with its source code |
 | `Pictures` | The logo and how 1.9 looks |
 | `docs` | The full guide |
 | `checksums.txt` | To check that every file was copied well |

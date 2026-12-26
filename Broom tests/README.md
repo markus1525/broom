@@ -22,7 +22,7 @@ The `Broom` folder has to sit next to this one, because `prepare.ps1` builds the
 | `asus-and-nvidia.ps1` | Which apps are protected, and the tips for each PC maker. Opens no window | dark |
 | `ram-task.ps1` | The Windows task for RAM this week. Uses the test name "Broom test RAM notes" | dark |
 | `first-start.ps1` | The question on the first start: a no, a yes, and taking it back | both |
-| `older-open.ps1` | Starting Broom while 1.7 or 1.5 is open. Needs the `Older versions` folder | both |
+| `older-open.ps1` | Starting Broom while 1.7 is open. Downloads 1.7 from the public releases | both |
 | `big-files.ps1` | Big files over 100 MB, 1 GB and 10 GB, with files just under and over each size | both |
 | `self-update.ps1` | Broom updating itself: a full update to a made-up 9.9, and every way it can fail. A small web server on the same machine plays GitHub | both |
 | `permissions.ps1` | Steps that need a yes in Windows, a closed folder, notifications that are off, and a folder Broom can't save in. The answer of Windows is made up | both |
