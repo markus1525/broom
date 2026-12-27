@@ -20,8 +20,8 @@ function New-Made([string]$path, [int]$bytes, [int]$days) {
 
 foreach ($look in 'dark', 'light') {
     $to = "$PSScriptRoot\$look"; New-Item -ItemType Directory -Force "$to\data" | Out-Null
-    Copy-Item "$build\Broom.exe", "$PSScriptRoot\winget.txt", (Join-Path (Split-Path $source) 'Quicksand.otf') $to -Force
-    [IO.File]::WriteAllText("$to\data\prefs.txt", "agreed=yes`nadmin=each") # first-start.ps1 tests the question itself
+    Copy-Item "$build\Broom.exe", "$PSScriptRoot\winget.txt", (Join-Path (Split-Path $source) 'Quicksand.otf'), (Join-Path (Split-Path $source) 'Caprasimo.ttf') $to -Force
+    [IO.File]::WriteAllText("$to\data\prefs.txt", "agreed=yes`nadmin=each`nstyle=classic") # first-start.ps1 tests the question itself
     Remove-Item "$to\data\ram.txt", "$to\data\window.txt" -ErrorAction Ignore
     [IO.File]::WriteAllText("$to\data\look.txt", $look)
 

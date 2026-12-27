@@ -586,7 +586,7 @@ public partial class HealthView
         if (startRows.Children.Count == 0) startRows.Children.Add(Soft("Checking…"));
         try
         {
-            var apps = store(); var start = await Task.Run(() => { var l = Probe.Startup(apps); AppIcons.Fill(l, apps); return l; });
+            var apps = store(); var start = await Task.Run(() => { var l = Probe.Startup(apps); AppIcons.Fill(l, apps); return l; }); Starters = start; Changed();
             if (mine != lists) return;
             startRows.Children.Clear();
             foreach (int part in new[] { 0, 1, 2 })
@@ -611,17 +611,17 @@ public partial class HealthView
         return new Border { Style = (Style)win.FindResource("Card"), Margin = new Thickness(0, 0, 0, 8), Padding = new Thickness(14, 5, 14, 5), Child = Row(a.Icon, a.Name, "", right, string.Join("  ·  ", new[] { who, why }.Where(x => x != "").ToArray()), a.Made.Level == Trust.Closer) };
     }
 
-    void AskSwitch(StartupApp a)
+    public void AskSwitch(StartupApp a)
     {
         bool on = !a.On; string extra = on ? "" : a.Name.Contains("OneDrive") ? " Your files don't sync until you open it." : a.Name == "Rainmeter" || a.Name == "TranslucentTB" || a.Name.StartsWith("Lively") ? " It's part of how the desktop looks, so that stays off until you open it." : "";
         ask((on ? "Start " : "Stop starting ") + a.Name + " with Windows?", (on ? "It opens when you sign in. Starting can take a little longer." : "It no longer opens when you sign in." + extra + " It stays installed, and you can turn it on again here.") + (a.ForAll ? "\n\nIt starts for everyone on this device, so Windows asks for your permission." : ""),
             on ? "Turn on" : "Turn off", delegate { Turn(a, on, true); });
     }
 
-    async void Turn(StartupApp a, bool on, bool undo)
+    async void Turn(StartupApp a, bool on, bool undo) // one app
     {
         string done = a.Name + (on ? " starts with Windows from now on." : " no longer starts with Windows.");
-        string bad = await Task.Run(() => Probe.Switch(a, on)); if (bad != "") say(bad); else if (undo) Offer.Make(done, "Undo", delegate { Turn(a, !on, false); }); else say(done);
+        string bad = await Task.Run(() => Probe.Switch(a, on)); if (bad == "") { Nap.Remove(a.Name); if (!on) Nap.Add(a.Name); } if (bad != "") say(bad); else if (undo) Offer.Make(done, "Undo", delegate { Turn(a, !on, false); }); else say(done);
         Starting();
     }
 
@@ -662,14 +662,14 @@ public partial class HealthView
 
     public void Confirm(AppUse a, Action after)
     {
-        ask("Close " + a.Name + "?", "The same as clicking its X. It can still ask you to save. If it runs as administrator, Windows asks for your permission first.\n\nIf you're in a call or a class, you will leave it.", "Close it", delegate { CloseApp(a, after); });
+        ask("Close " + a.Name + "?", "The same as clicking its X. It can still ask you to save." + Once.Warning + "\n\nIf you're in a call or a class, you will leave it.", "Close it", delegate { CloseApp(a, after); });
     }
 
     // For an app without a window, or one that is stuck. There is nothing to ask politely, so Broom says what can be lost.
     public void AskEnd(AppUse a, bool stuck, Action after)
     {
         ask("End " + a.Name + "?", (stuck ? "It isn't responding, so Broom stops it right away. Unsaved work in it is lost." : "It runs in the background and has no window to close, so Broom stops it right away. What it's doing now is cut off, and anything unsaved is lost.")
-            + "\n\nIt stays installed. It may start again by itself, or when you open it. If it runs as administrator, Windows asks for your permission first.", "End it", delegate { EndApp(a, stuck, after); });
+            + "\n\nIt stays installed. It may start again by itself, or when you open it." + Once.Warning, "End it", delegate { EndApp(a, stuck, after); });
     }
 
     async void EndApp(AppUse a, bool stuck, Action after)

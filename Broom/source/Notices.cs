@@ -102,6 +102,7 @@ public static class Notices
         if (pct < 10) add("Storage is nearly full", Folders.Text(d.AvailableFreeSpace) + " is left. Broom can show you what to clear.", "Storage", 7);
         long junk = Cleaner.Scan().Where(j => !j.Bin).Sum(j => j.Bytes);
         if (junk > 1073741824) add("There are many temporary files", Folders.Text(junk) + " can be cleaned.", "Storage", 7);
+        if (PagesView.SafetyDue) add("Time for the weekly safety check", "It takes a few seconds, and only looks.", "Safety", 7);
         if (found.Count > 0) Add(found);
         return found;
     }

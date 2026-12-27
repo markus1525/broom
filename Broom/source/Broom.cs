@@ -29,7 +29,7 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Broom")]
 [assembly: AssemblyCompany("Markus")]
 [assembly: AssemblyCopyright("Developed by Markus with love")]
-[assembly: AssemblyVersion("2.0.0.0")]
+[assembly: AssemblyVersion("2.4.0.0")]
 
 public class AppItem : INotifyPropertyChanged
 {
@@ -341,7 +341,7 @@ public static class Catalog
 public static class Leftovers
 {
     static readonly string[] Shared = {
-        "microsoft", "windows", "google", "hp", "dell", "dell inc", "alienware", "lenovo", "acer", "acer incorporated", "msi", "micro-star", "gigabyte", "aorus", "asrock", "samsung", "razer", "huawei", "honor", "lg", "lg electronics", "toshiba", "dynabook", "fujitsu", "vaio", "sony", "amd", "ati", "ati technologies", "realtek", "nzxt", "asus", "asustekcomputer.inc", "nvidia", "nvidia corporation", "corsair", "intel", "common files", "packages", "temp", "programs", "bitdefender", "zoom", "claude",
+        "microsoft", "windows", "windowsapps", "windows nt", "windows defender", "internet explorer", "google", "hp", "dell", "dell inc", "alienware", "lenovo", "acer", "acer incorporated", "msi", "micro-star", "gigabyte", "aorus", "asrock", "samsung", "razer", "huawei", "honor", "lg", "lg electronics", "toshiba", "dynabook", "fujitsu", "vaio", "sony", "amd", "ati", "ati technologies", "realtek", "nzxt", "asus", "asustekcomputer.inc", "nvidia", "nvidia corporation", "corsair", "intel", "common files", "packages", "temp", "programs", "bitdefender", "zoom", "claude",
         "canva", "adobe", "apps", "app", "application", "bin", "data", "cache", "system", "users", "public", "drivers", "fonts", "program files",
         "package cache", "microsoft office", "onedrive", "setup", "installer", "update", "updater", "local", "roaming", "default" };
 
@@ -351,9 +351,31 @@ public static class Leftovers
         yield return local;
         yield return Path.Combine(local, "Programs");
         yield return Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
-        yield return Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData);
-        yield return Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles);
-        yield return Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86);
+        foreach (string b in Everyone()) yield return b;
+    }
+
+    // The folders for all people on this device. Changing something there needs an administrator.
+    static IEnumerable<string> Everyone() { return new[] { Environment.SpecialFolder.CommonApplicationData, Environment.SpecialFolder.ProgramFiles, Environment.SpecialFolder.ProgramFilesX86 }.Select(x => Norm(Environment.GetFolderPath(x))).Where(x => x != ""); }
+    public static bool ForEveryone(string p) { return Everyone().Any(b => Inside(p, b)); }
+
+    static IEnumerable<string> Used(IEnumerable<AppItem> apps) { return apps.SelectMany(o => new[] { o.Location, o.IconPath.Split(',')[0].Trim('"') }).Where(p => p.Length > 3 && p.IndexOfAny(Path.GetInvalidPathChars()) < 0 && Path.IsPathRooted(p)).Select(Norm).Where(p => p != ""); }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)] static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFile(string name, uint access, uint share, IntPtr safety, uint how, uint flags, IntPtr like);
+
+    // The last look before the helper moves a folder with an administrator's rights. It trusts nothing it was told: only one plain folder below those for everyone, that no app on the list uses, and no link on the way.
+    // The folders above it stay open in "held", so nobody can swap one for a link until the move is done. Read again by the helper, never taken from Broom's window.
+    public static bool Safe(string path, List<IDisposable> held)
+    {
+        string p = Norm(path), b = Everyone().FirstOrDefault(x => Inside(p, x));
+        if (b == null || p != path || Regex.IsMatch(p, @"~\d") || !InAppFolder(p) || Shared.Contains(Path.GetFileName(p).ToLowerInvariant())) return false;
+        string at = b;
+        foreach (string part in p.Substring(b.Length + 1).Split('\\'))
+        {
+            at += "\\" + part; if (at.Length == p.Length) break;
+            var h = CreateFile(at, 1, 3, IntPtr.Zero, 3, 0x02200000, IntPtr.Zero); held.Add(h); // reads the folder itself, not what a link points to, and others can't rename or delete it
+            if (h.IsInvalid || (File.GetAttributes(at) & FileAttributes.ReparsePoint) != 0) return false;
+        }
+        return (File.GetAttributes(p) & FileAttributes.ReparsePoint) == 0 && !Used(Catalog.Desktop()).Any(u => Inside(u, p) || Inside(p, u));
     }
 
     static string Norm(string p) { try { return Path.GetFullPath(p).TrimEnd('\\'); } catch { return ""; } }
@@ -387,8 +409,7 @@ public static class Leftovers
         if (app.IsStore) return found; // Windows clears a Store app's own folder itself
         var names = Names(app); string pub = Publisher(app);
         var bases = Bases().Select(Norm).Where(b => b != "").Distinct(StringComparer.OrdinalIgnoreCase).ToList();
-        var inUse = others.Where(o => o != app).SelectMany(o => new[] { o.Location, o.IconPath.Split(',')[0].Trim('"') })
-            .Where(p => p.Length > 3 && Path.IsPathRooted(p)).Select(Norm).Where(p => p != "").ToList();
+        var inUse = Used(others.Where(o => o != app)).ToList();
 
         var tries = new List<string>();
         foreach (string b in bases)
@@ -490,7 +511,7 @@ public static class Icons
     }
 }
 
-public class Broom
+public partial class Broom
 {
     readonly Window win;
     readonly ListBox list;
@@ -536,7 +557,8 @@ public class Broom
         foreach (var b in Get<WrapPanel>("MakerChips").Children.OfType<RadioButton>()) { var choice = b; b.Checked += delegate { level = (string)choice.Tag; Show(); if (rows.Count > 0) list.ScrollIntoView(rows[0]); }; }
         Get<Button>("MakerCheck").Click += delegate { AskMakers(); };
         more = new[] { "Pc", "Notices", "Account", "Settings", "About", "Updates", "Safety" }.Select(x => Get<RadioButton>("Tab" + x)).ToArray();
-        foreach (var tab in new[] { tabHome, tabStorage, tabMine, tabStart, tabHealth, tabHistory }.Concat(more)) tab.Checked += delegate { View(); };
+        var tabs = new[] { tabHome, tabStorage, tabMine, tabStart, tabHealth, tabHistory }.Concat(more).ToArray(); // in House the menu is hidden and Windows doesn't build it, so its buttons don't switch each other off
+        foreach (var tab in tabs) { var on = tab; tab.Checked += delegate { foreach (var t in tabs) if (t != on && t.IsChecked == true) t.IsChecked = false; View(); }; }
         foreach (var b in sort.Children.OfType<RadioButton>()) { var choice = b; b.Checked += delegate { SortBy((string)choice.Tag); }; }
         win.Activated += delegate { if (Get<ScrollViewer>("More").IsVisible && sheet.Visibility != Visibility.Visible) pages.Renamed(); }; // back from Windows' settings
         useTimer.Tick += delegate { Use(); if (tabHome.IsChecked == true && win.WindowState != WindowState.Minimized) home.Now(); };
@@ -546,10 +568,11 @@ public class Broom
             Action hide = delegate { sheet.Visibility = Visibility.Collapsed; main.IsEnabled = true; Here.Focus(); };
             Open(head, body, yesText, "Cancel", delegate { hide(); go(); }, hide); yes.Style = (Style)win.FindResource("Primary");
         };
-        Func<List<AppItem>> known = delegate { return all; }; // each load makes a new list, so this one never changes while it's read
+        asks = ask; Func<List<AppItem>> known = delegate { return all; }; // each load makes a new list, so this one never changes while it's read
         health = new HealthView(win, ask, Say, known);
         home = new HomeView(win, health, ask, Say, known, delegate { SortBy("size"); tabMine.IsChecked = true; }, delegate(string t) { Get<RadioButton>("Tab" + t).IsChecked = true; }, AskMakers);
-        pages = new PagesView(win, home, ask, Say, delegate(string t) { Get<RadioButton>("Tab" + t).IsChecked = true; }, Look);
+        pages = new PagesView(win, home, (a, b, c, d) => { if (act == null) Say(""); ask(a, b, c, d); }, Say, // a new question: the old line goes, unless it has a button
+            delegate(string t) { Get<RadioButton>("Tab" + t).IsChecked = true; }, Look);
         tabHome.Click += delegate { home.Front(); }; home.TellDone = Tell; win.Closed += delegate { Notices.Hide(); };
         Get<Button>("Refresh").Click += delegate { Reload(); };
         Get<Button>("OpenBackups").Click += delegate { string e = Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "\"" + RegistryLeft.BackupFolder + "\""); if (e != "") status.Text = e; };
@@ -567,29 +590,48 @@ public class Broom
             else if (e.Key == Key.F5) { e.Handled = true; Reload(); }
             else if (e.Key == Key.PageDown || e.Key == Key.PageUp)
             {
-                var v = Listing ? Glide.Inside(list) : new[] { "Home", "Storage", "Startup", "Health", "More", "History" }.Select(x => Get<ScrollViewer>(x)).FirstOrDefault(x => x.IsVisible);
+                var v = Listing ? Glide.Inside(list) : new[] { "Room", "Home", "Storage", "Startup", "Health", "More", "History" }.Select(x => Get<ScrollViewer>(x)).FirstOrDefault(x => x.IsVisible);
                 if (v != null) { e.Handled = true; Glide.By(v, (e.Key == Key.PageDown ? 0.9 : -0.9) * v.ViewportHeight, 0.08); }
             }
             else if (e.Key == Key.F && Keyboard.Modifiers == ModifierKeys.Control)
             {
-                e.Handled = true; if (tabHome.IsChecked == true && home.FocusFind()) return;
+                e.Handled = true; if (House.On) { Get<TextBox>("HouseSearch").Focus(); return; } if (tabHome.IsChecked == true && home.FocusFind()) return;
                 if (!Listing) tabMine.IsChecked = true;
                 search.Focus(); search.SelectAll();
             }
         };
         win.PreviewMouseDown += delegate(object o, MouseButtonEventArgs e) { if (e.ChangedButton == MouseButton.XButton1 && sheet.Visibility != Visibility.Visible && Back()) e.Handled = true; };
         sheet.IsVisibleChanged += delegate { if (sheet.Visibility != Visibility.Visible) GiveBack(); }; calm.Tick += delegate { calm.Stop(); Stand(false); }; AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
-        Offer.Make = SayWith; pages.Renew = Renew; win.Closing += delegate(object o, System.ComponentModel.CancelEventArgs e) { if (swapping) e.Cancel = true; }; Get<Button>("Act").Click += delegate { var go = act; Say(""); if (go != null) go(); };
+        SetUpHouse(); Offer.Make = SayWith; pages.Renew = Renew; win.Closing += delegate(object o, System.ComponentModel.CancelEventArgs e) { if (swapping) e.Cancel = true; }; Get<Button>("Act").Click += delegate { var go = act; Say(""); if (go != null) go(); };
         Bigger.Set(win, Prefs.Get("bigger", "off") == "on"); RestoreSize(); SortBy(order);
         win.Closing += delegate { SaveSize(); };
+        // A file dropped anywhere on the window is scanned, after a question. It's never moved from where it is.
+        win.AllowDrop = true; DragEventHandler over = delegate(object o, DragEventArgs e) { if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return; e.Effects = sheet.Visibility == Visibility.Visible ? DragDropEffects.None : DragDropEffects.Copy; e.Handled = true; };
+        win.PreviewDragEnter += over; win.PreviewDragOver += over;
+        win.PreviewDrop += delegate(object o, DragEventArgs e) { over(o, e); var files = e.Data.GetData(DataFormats.FileDrop) as string[]; if (files == null || e.Effects == DragDropEffects.None) return; win.Activate(); win.Dispatcher.BeginInvoke(new Action(delegate { pages.AskOne(files); })); };
         win.SourceInitialized += delegate { TitleBar(); Hide(true); };
-        Motion.Wanted = Prefs.Get("motion", "on") == "on"; Colours.Set(win, string.Join("", Notes.Read("look.txt")) == "light"); Glide.SetUp(win); Tips.SetUp(win);
+        Motion.Wanted = Prefs.Get("motion", "on") == "on"; House.On = Prefs.Get("style", "") == "house"; Colours.Set(win, string.Join("", Notes.Read("look.txt")) == "light"); Glide.SetUp(win); Tips.SetUp(win); if (House.On) Frame();
         if (Motion.On && first == "Home") Get<Grid>("Cover").Visibility = Visibility.Visible; // opened from a notification: straight to the page
         win.Loaded += delegate { Load(""); Get<RadioButton>("Tab" + first).IsChecked = true; };
-        bool shown = false; win.ContentRendered += delegate { if (shown) return; shown = true; Hide(false); Intro.Play(win, delegate { if (first == "Home") home.Remind(); }); };
+        bool shown = false; win.ContentRendered += delegate { if (shown) return; shown = true; Hide(false); Intro.Play(win, delegate { Listen(); if (!Handed() && first == "Home" && !home.Remind()) pages.Remind(); }); };
     }
 
-    void Look(bool light) { Colours.Set(win, light); TitleBar(); home.Theme(); Notes.Write("look.txt", new[] { light ? "light" : "dark" }, false); }
+    void Look(bool light) { Colours.Set(win, light); TitleBar(); home.Theme(); if (House.On) HouseView(); Notes.Write("look.txt", new[] { light ? "light" : "dark" }, false); }
+
+    // A file that was dropped on Broom's icon. The new start writes its name down, and tells the window that's open to read it.
+    // Waiting for the window to come to the front isn't enough: it may be there already, or Windows keeps it back. If a question is open, the file comes after it.
+    void Listen()
+    {
+        HwndSource.FromHwnd(new WindowInteropHelper(win).Handle).AddHook(delegate(IntPtr h, int m, IntPtr a, IntPtr b, ref bool done) { if (Dropped != 0 && m == (int)Dropped) { done = true; Later(); } return IntPtr.Zero; });
+        win.Activated += delegate { Handed(); }; sheet.IsVisibleChanged += delegate { if (!sheet.IsVisible) Later(); };
+    }
+    void Later() { win.Dispatcher.BeginInvoke(new Action(delegate { Handed(); }), DispatcherPriority.Background); }
+
+    bool Handed()
+    {
+        var file = Notes.Read("scan.txt"); if (file.Length == 0 || sheet.Visibility == Visibility.Visible) return false;
+        try { File.Delete(Notes.PathOf("scan.txt")); } catch { return false; } pages.AskOne(file); return true;
+    }
 
     // A Windows notification when something long is done and another window is in front.
     void Tell(string head, string body, string page)
@@ -620,8 +662,9 @@ public class Broom
     // After the start: an update that just ended, or one that is waiting.
     async void After(int old)
     {
-        if (old == 0) { await Task.Run(() => SelfUpdate.Clean()); pages.CheckDaily(); return; }
-        SelfUpdate.Ready(old); await Task.Run(() => SelfUpdate.Finish(old)); Say("Broom is now version " + SelfUpdate.Name + ". Your settings and history are still here.");
+        bool hint = Prefs.Get("style", "") == ""; if (hint) Prefs.Set("style", "classic"); Action tell = delegate { SayWith((old == 0 ? "" : "Broom is now version " + SelfUpdate.Name + ". ") + "There is a second style now: House, with rooms and a cat that cleans.", "Try it", delegate { Choose(true); }); }; // told once, to who had Broom before
+        if (old == 0) { if (hint) tell(); await Task.Run(() => SelfUpdate.Clean()); pages.CheckDaily(); return; }
+        SelfUpdate.Ready(old); await Task.Run(() => SelfUpdate.Finish(old)); if (hint) { tell(); return; } Say("Broom is now version " + SelfUpdate.Name + ". Your settings and history are still here.");
     }
     [DllImport("dwmapi.dll")] static extern int DwmSetWindowAttribute(IntPtr h, int attr, ref int v, int size);
 
@@ -632,7 +675,7 @@ public class Broom
     public static void TitleBar(Window win)
     {
         IntPtr h = new WindowInteropHelper(win).Handle; if (h == IntPtr.Zero) return;
-        int dark = Colours.Light ? 0 : 1, back = Colours.Light ? 0xF7EBE8 : 0x33120A; // blue, green, red
+        int dark = Colours.Light ? 0 : 1, back = House.On ? (Colours.Light ? 0xFFFFFF : 0x62251C) : Colours.Light ? 0xF7EBE8 : 0x33120A; // blue, green, red
         DwmSetWindowAttribute(h, 20, ref dark, 4); DwmSetWindowAttribute(h, 35, ref back, 4);
     }
 
@@ -704,7 +747,7 @@ public class Broom
             if (kb > 0) app.SetSize(kb);
         }
         Loading(100, message != "" ? message : failed ? "Windows didn't list the Store apps this time. Choose Refresh to try again." : LockNote);
-        if (message != "" && Listing) Say(message);
+        if (message != "" && Listing) Say(message); health.ReadStart();
         if (order == "size") Show();
         if (!failed) Catalog.Remember(store);
     }
@@ -738,7 +781,7 @@ public class Broom
             foreach (var a in items) { double[] u; if (use.TryGetValue(a, out u)) a.SetUse((long)u[0], u[1]); else a.SetUse(0, 0); }
             // Keep the rows still while someone is pointing at them or using them with the keyboard.
             // The first reading after choosing an order is always put in order, or the list would stay as it was.
-            if ((order == "ram" || order == "cpu") && (resort || (!list.IsMouseOver && !list.IsKeyboardFocusWithin))) Show();
+            if ((order == "ram" || order == "cpu") && (resort || (!list.IsMouseOver && !list.IsKeyboardFocusWithin && !(House.On && shelves.IsMouseOver)))) Show();
             if (items == all && use.Count > 0 && (order != "cpu" || use.Values.Any(u => u[1] > 0))) resort = false; // processor use needs two readings
         }
         catch { } // tried again in three seconds
@@ -755,7 +798,7 @@ public class Broom
     RadioButton at; // the page on screen
 
     // Esc, Alt+Left and the back button of a mouse.
-    bool Back() { return tabHome.IsChecked == true && home.Back() || tabStorage.IsChecked == true && home.BackFiles() || more.Contains(Here) && pages.Back(); }
+    bool Back() { if (House.On) return HouseBack(); return tabHome.IsChecked == true && home.Back() || tabStorage.IsChecked == true && home.BackFiles() || more.Contains(Here) && pages.Back(); }
 
     IInputElement opener; // what had the keyboard when a notice opened
     void GiveBack()
@@ -774,7 +817,7 @@ public class Broom
     }
     Action act;
     void SayWith(string t, string button, Action todo) { Say(t); act = todo; var b = Get<Button>("Act"); b.Content = button; b.Visibility = Visibility.Visible; }
-    void Stand(bool on) { Colours.Paint(status, on ? "Cream" : "Soft"); status.FontSize = on ? 14 : 12; status.FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal; }
+    void Stand(bool on) { Colours.Paint(status, on || House.On ? "Cream" : "Soft"); status.FontSize = on ? 14 : 12; status.FontWeight = on ? FontWeights.SemiBold : FontWeights.Normal; }
 
     void View()
     {
@@ -798,7 +841,7 @@ public class Broom
         home.Bar(c); if (c) home.OpenStorage(); if (m) { home.Now(); home.States(); }
         health.Stop(); if (h) health.Start(); if (s) health.Starting();
         if (r) ShowHistory(); if (other != "") pages.Show(other); pages.Bell();
-        Show();
+        Show(); if (House.On) HouseView();
     }
 
     // ---- who made the apps
@@ -854,15 +897,22 @@ public class Broom
         if (file != "") left.Children.Add(new TextBlock { Text = "Checked file: " + file, Style = (Style)win.FindResource("Note") });
     }
 
+    // The apps that fit the search and the chosen companies, in the chosen order.
+    List<AppItem> Sorted()
+    {
+        string q = search.Text.Trim(); return all.Where(a => (level == "" || a.Level == level) && (q == "" || (a.Name + "\n" + a.Publisher + "\n" + a.Made.Signer).IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0))
+            .OrderByDescending(a => order == "size" ? a.SizeKb : order == "ram" ? a.Ram : order == "cpu" ? a.Cpu : 0).ThenByDescending(a => order == "cpu" ? a.Ram : 0).ThenBy(a => order != "maker" ? "" : a.Company == "" ? "\uFFFF" : a.Company, StringComparer.CurrentCultureIgnoreCase).ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+    }
+
     void Show()
     {
         string q = search.Text.Trim();
-        if (!Listing) { empty.Visibility = Visibility.Collapsed; return; }
-        var shown = all.Where(a => (level == "" || a.Level == level) && (q == "" || (a.Name + "\n" + a.Publisher + "\n" + a.Made.Signer).IndexOf(q, StringComparison.CurrentCultureIgnoreCase) >= 0))
-            .OrderByDescending(a => order == "size" ? a.SizeKb : order == "ram" ? a.Ram : order == "cpu" ? a.Cpu : 0).ThenByDescending(a => order == "cpu" ? a.Ram : 0).ThenBy(a => order != "maker" ? "" : a.Company == "" ? "\uFFFF" : a.Company, StringComparer.CurrentCultureIgnoreCase).ThenBy(a => a.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
+        if (!Listing) { empty.Visibility = Visibility.Collapsed; Rooms(); return; }
+        var shown = Sorted();
         Arrange(shown);
 
         empty.Visibility = shown.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (House.On) { empty.Visibility = list.Visibility = Visibility.Collapsed; Rooms(); }
         empty.Text = all.Count == 0 ? "Looking for apps…" : q != "" ? "No app or company called “" + q + "” in this list" : level == "Closer" ? "No app looks suspicious" : "Nothing here";
     }
 
@@ -1112,7 +1162,7 @@ public class Broom
 
     async Task Bin(AppItem a, List<string> items)
     {
-        Open("Cleaning up…", "Big folders can take a moment. Windows may ask for permission.", "", "", null, null); Progress(0, "Starting…");
+        Open("Cleaning up…", "Big folders can take a moment." + (Once.Ready ? "" : " Windows may ask for permission."), "", "", null, null); Progress(0, "Starting…");
         var keys = items.Where(RegistryLeft.Is).ToList(); int ok = 0;
         if (keys.Count > 0)
         {
@@ -1123,7 +1173,7 @@ public class Broom
         if (items.Count > keys.Count)
         {
             var tell = new Progress<double>(p => Progress(p, "Moving to the Recycle Bin…")) as IProgress<double>;
-            ok += (await global::Bin.Move(items.Except(keys).ToList(), new WindowInteropHelper(win).Handle, (f, gone) => History.Leftover(a, f, gone), x => tell.Report(x))).Count;
+            ok += (await global::Bin.Move(items.Except(keys).ToList(), new WindowInteropHelper(win).Handle, (f, gone) => History.Leftover(a, f, gone), x => tell.Report(x), true)).Count;
         }
         Close(a.Name + " was removed. " + ok + " of " + items.Count + (items.Count == 1 ? " leftover" : " leftovers") + " cleared." + (ok < items.Count ? (keys.Count > 0 && RegistryLeft.Refused ? " Permission was not given for the rest, so it's still there." : " The rest is still there. It's in use, or Windows had no permission to remove it.") : ""));
     }
@@ -1152,6 +1202,9 @@ public class Broom
     }
 
     [DllImport("user32.dll")] static extern bool SetForegroundWindow(IntPtr h);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr h, uint message, IntPtr a, IntPtr b);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern uint RegisterWindowMessage(string name);
+    static readonly uint Dropped = RegisterWindowMessage("Broom: read scan.txt");
     [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr h, int how);
     [DllImport("user32.dll")] static extern bool IsIconic(IntPtr h);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
@@ -1180,7 +1233,7 @@ public class Broom
             {
                 int id; GetWindowThreadProcessId(h, out id); if (id == me.Id || !IsWindowVisible(h)) continue;
                 using (var p = Process.GetProcessById(id)) if (p.ProcessName != me.ProcessName || p.MainModule.FileName != me.MainModule.FileName) continue;
-                if (IsIconic(h)) ShowWindow(h, 9); SetForegroundWindow(h); return true;
+                if (IsIconic(h)) ShowWindow(h, 9); SetForegroundWindow(h); if (Dropped != 0) PostMessage(h, Dropped, IntPtr.Zero, IntPtr.Zero); return true;
             }
             catch { }
         return false;
@@ -1220,6 +1273,7 @@ public class Broom
         if (args.Length == 3 && args[0] == "--helper") { try { Once.Help(args[1], args[2]); } catch { } return; }
         if (args.Length == 1 && args[0] == "--check") { try { Notices.Daily(); } catch { } return; } // tried again tomorrow
         if (args.Length == 1 && args[0] == "--note") { try { RamLog.Note(); } catch { } return; }
+        if (args.Length > 0 && Welcome.Agreed && args.All(x => File.Exists(x) || Directory.Exists(x))) Notes.Write("scan.txt", args, false);
         int old = 0; if (args.Length == 2 && args[0] == "--updated" && int.TryParse(args[1], out old) && old > 0) { bool mine; only = new System.Threading.Mutex(false, Only, out mine); } // the old version still waits, to see if this one opens
         else if (Already()) return;
         string first = args.Length == 2 && args[0] == "--open" && new[] { "Storage", "Mine", "Start", "Notices", "Safety" }.Contains(args[1]) ? args[1] : "Home";

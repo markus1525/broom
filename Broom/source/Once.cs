@@ -26,6 +26,10 @@ public static class Once
 
     public static bool On { get { return Prefs.Get("admin", "") == "once"; } } // "each" lets Windows ask for every step
     public static void Set(bool on) { Prefs.Set("admin", on ? "once" : "each"); if (!on) lock (one) Close(); }
+    // True once the yes was given: the helper runs.
+    public static bool Ready { get { var p = pipe; return On && p != null && p.IsConnected; } }
+    // For a question about something that may run as administrator. Nothing once the yes was given, because it counts until Broom closes.
+    public static string Warning { get { return Ready ? "" : " If it runs as administrator, Windows asks for your permission first."; } }
     // The last answer in Windows was no, so the next start asks again.
     public static bool Refused { get { return On && Prefs.Get("refused", "") == "yes"; } }
     static bool Said(bool yes) { if ((Prefs.Get("refused", "") == "yes") == yes) Prefs.Set("refused", yes ? "no" : "yes"); return yes; }
@@ -66,6 +70,11 @@ public static class Once
         }
     }
 
+    static string User { get { using (var i = System.Security.Principal.WindowsIdentity.GetCurrent()) return i.User.Value; } }
+    public const int NotMine = 2;
+    // Moves one leftover of an app to the Recycle Bin. 0 when it's gone, "NotMine" when the helper doesn't do it.
+    public static int Bin(string path, IntPtr owner) { int code; return int.TryParse(Ask("bin", User, owner.ToInt64().ToString(), path), out code) ? code : NotMine; }
+
     // ---- in the helper
 
     public static void Help(string name, string parent)
@@ -92,6 +101,12 @@ public static class Once
         {
             var a = Catalog.Desktop().First(x => x.Hive == RegistryHive.LocalMachine && x.KeyPath == w[1] && x.View.ToString() == w[2]); string file, args; if (!Catalog.Split(a.Command, out file, out args)) throw new FileNotFoundException();
             return Follow(Process.Start(new ProcessStartInfo(file, args) { UseShellExecute = true, WorkingDirectory = Path.GetDirectoryName(file) }));
+        }
+        if (w[0] == "bin" && w.Length == 4)
+        {
+            if (w[1] != User) return NotMine; // another account said yes: it would land in the Recycle Bin of that one
+            var held = new List<IDisposable>();
+            try { if (!Leftovers.Safe(w[3], held)) return NotMine; global::Bin.Now(new[] { w[3] }, new IntPtr(long.Parse(w[2])), null, true); return global::Bin.There(w[3]) ? 1 : 0; } finally { held.ForEach(x => x.Dispose()); }
         }
         if (w[0] == "ended") { var p = started[int.Parse(w[1])]; if (!p.HasExited) return Busy; int code = p.ExitCode; started.Remove(p.Id); p.Dispose(); return code; }
         throw new ArgumentException();

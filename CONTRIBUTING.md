@@ -1,12 +1,14 @@
 # Changing Broom
 
+This page is about Broom for Windows. For the Mac version, see [its own page](Broom%20for%20Mac/README.md).
+
 You need Windows 10 or 11. Broom uses WPF, so it can't be built or run on a Mac or Linux.
 
 ## How it's built
 
 - C# and WPF on .NET Framework 4.8, which is already part of Windows 10 (1903 or newer) and 11
 - Built with the compiler that comes with Windows, so nothing has to be downloaded
-- Font: Quicksand by Andrew Paglinawan
+- Fonts: Quicksand by Andrew Paglinawan, and Caprasimo for the titles in House
 - It runs without administrator rights. Windows asks when an uninstaller needs them
 
 Build it again (PowerShell on Windows, in this folder, with Broom closed):
@@ -25,7 +27,8 @@ Adding `-Test` makes a copy for testing that only sees made-up files in a `test-
 | `Files.cs`, `Tidy.cs`, `Bin.cs` | Finding your own files, their pages, moving to the Recycle Bin |
 | `Health.cs`, `RamLog.cs` | Health and Startup pages, RAM this week |
 | `Makers.cs`, `Updates.cs` | App companies, app updates |
-| `Safe.cs` | Safety: the check, ClamAV and the page |
+| `Safe.cs`, `Privacy.cs`, `One.cs`, `Weak.cs` | Safety: the check and ClamAV, extensions and camera, one file, weak spots with Wi-Fi and trackers |
+| `House.cs`, `Rooms.cs` | The style House: the drawings, and the rooms with their panels |
 | `Once.cs` | One yes for the steps that need an administrator |
 | `Notices.cs`, `Pages.cs` | Notifications and the daily look, the smaller pages |
 | `Welcome.cs` | The question on the first start |
@@ -52,7 +55,7 @@ Adding `-Test` makes a copy for testing that only sees made-up files in a `test-
 ## Rules for the design
 
 - Short, plain words. Small descriptions under labels
-- Microsoft PC Manager is the example for the look
+- Two styles with the same functions and words: Classic, with Microsoft PC Manager as the example, and House. A new function has to work in both
 - Lavender is the main colour. Green is fine, yellow is be careful, red is a real problem, and only for results
 - Home tiles name a part, such as "Battery", never a problem the device may not have
 - Rows that explain something look different from rows you can use
@@ -71,7 +74,9 @@ Adding `-Test` makes a copy for testing that only sees made-up files in a `test-
 ## Not tested yet
 
 - [ ] Removing a real app
-- [ ] Version 2.0 on any laptop, and on Windows 11
+- [ ] Version 2.4 on a real PC, above all the style House. It was tested on Windows Server 2022 and 2025
+- [ ] Any version since 2.0 on a laptop, and on Windows 11
+- [ ] Broom for Mac on a Mac with an Intel chip
 - [ ] The virus scan on a real device. It worked with the real ClamAV on Windows Server
 - [ ] The safety check with another antivirus than Microsoft Defender
 - [ ] Cleaning real files, and ending a real app

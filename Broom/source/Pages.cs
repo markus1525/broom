@@ -20,14 +20,14 @@ using Microsoft.Win32;
 public partial class PagesView
 {
     readonly Window win; readonly Action<string, string, string, Action> ask; readonly Action<string> say, go; readonly Action<bool> look; readonly HomeView home;
-    readonly StackPanel box; string shown = ""; int turn;
+    StackPanel box; string shown = ""; int turn;
 
     T Get<T>(string n) where T : class { return win.FindName(n) as T; }
 
     public PagesView(Window w, HomeView home, Action<string, string, string, Action> ask, Action<string> say, Action<string> go, Action<bool> look)
     {
         win = w; this.home = home; this.ask = ask; this.say = say; this.go = go; this.look = look; box = Get<StackPanel>("MoreRows"); Bell(); w.Closed += delegate { Virus.Stop(); };
-        home.Safety = virus => { go("Safety"); if (virus) AskVirus(); else AskSafety(); };
+        home.Safety = what => { go("Safety"); if (what == "virus") AskVirus(); else if (what == "check") AskSafety(); else if (what == "one") ChooseOne(); else if (what == "trackers") ShowTrackers(); else AskLook(what); };
     }
 
     public void Show(string page)
@@ -71,6 +71,7 @@ public partial class PagesView
     // The card on top of a page: a picture, a big line and a small one.
     void Top(UIElement picture, string title, string note, UIElement right)
     {
+        if (House.On && shown == "Updates") { Title(title, note); if (right != null) box.Children.Add(right); return; } // a panel of House has its title on top already
         var d = new DockPanel(); if (right != null) { DockPanel.SetDock(right, Dock.Right); d.Children.Add(right); } DockPanel.SetDock(picture, Dock.Left); d.Children.Add(picture);
         var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(18, 0, 0, 0) }; sp.Children.Add(new TextBlock { Text = title, Style = (Style)win.FindResource("PageTitleText"), FontSize = 20 }); sp.Children.Add(Note(note)); d.Children.Add(sp);
         var b = new Border { Style = (Style)win.FindResource("Card"), Padding = new Thickness(20, 18, 20, 18), Child = d }; b.SetResourceReference(Border.BackgroundProperty, "Hero"); box.Children.Add(b);
@@ -185,7 +186,7 @@ public partial class PagesView
         Top(Round("\uEA8F"), all.Count == 0 ? "Nothing new" : "What Broom noticed", daily ? "Looks once a day" : "Daily look is off", buttons);
         foreach (var n in all)
         {
-            var x = n; string symbol = n.Page == "Storage" ? "\uEDA2" : n.Page == "Start" ? "\uE7E8" : "\uE71D";
+            var x = n; string symbol = n.Page == "Storage" ? "\uEDA2" : n.Page == "Start" ? "\uE7E8" : n.Page == "Safety" ? "\uEA18" : "\uE71D";
             Row(symbol, n.Title, n.Text + "\n" + n.When.ToString("d MMM yyyy, HH:mm"), Small("Open", "Open: " + n.Title, delegate { go(x.Page); }), true);
         }
         Notices.MarkRead(); Bell();
@@ -255,7 +256,7 @@ public partial class PagesView
 
     void Settings()
     {
-        Head("Appearance");
+        Head("Appearance"); StyleRow();
         Switch("LightSwitch", "\uE706", "Light mode", "", Colours.Light, c => look(c.IsChecked == true));
         Switch("MotionSwitch", "\uE7AD", "Animations", SystemParameters.ClientAreaAnimation ? "" : "Off in Windows, so Broom keeps still too", Motion.Wanted, c => { Motion.Wanted = c.IsChecked == true; Prefs.Set("motion", Motion.Wanted ? "on" : "off"); });
         Switch("BigSwitch", "\uE8E9", "Bigger text", "Buttons and pictures grow too", Bigger.On, c => { Bigger.Set(win, c.IsChecked == true); Prefs.Set("bigger", Bigger.On ? "on" : "off"); });
@@ -264,8 +265,9 @@ public partial class PagesView
         Switch("DailySwitch", "\uEA8F", "Look once a day", "New apps, full storage, temporary files", Prefs.Get("daily", "off") == "on", AskDaily);
         Link("\uE8BD", "Windows' notification settings", Notices.Silent ? "Off in Windows now, so nothing from Broom appears" : "If nothing appears, check here", "ms-settings:notifications");
         Head("Cleaning");
-        Switch("WeeklySwitch", "\uE787", "Weekly reminder", "Offers to clean when you open Broom", HomeView.AutoOn(), c => home.SetWeekly(c.IsChecked == true));
+        Switch("WeeklySwitch", "\uE787", "Weekly reminder", "Offers to clean when you open Broom", HomeView.AutoOn(), c => home.SetWeekly(c.IsChecked == true)); Head("Safety"); WeeklySafety();
         Head("Broom itself");
+        Link("\uE8B7", "Broom's own files", "Settings and history, as plain files", System.IO.Path.GetDirectoryName(Notes.PathOf("x")));
         Row("\uE777", newer == null ? "Check for updates" : "Broom " + newer.Name + " is ready", newer == null ? "You have Broom " + SelfUpdate.Name + ". Broom asks GitHub, which sees your internet address" : "You have Broom " + SelfUpdate.Name, newer == null ? Small(seeking ? "Checking…" : "Check now", "Check for a new Broom", delegate { CheckSelf(false); }) : Small("See what's new", "See what's new in Broom " + newer.Name, delegate { AskSelf(); }), true);
         Switch("SelfSwitch", "\uE916", "Check by itself", "Once a day, when you open Broom", Prefs.Get("selfcheck", "off") == "on", AskSelfDaily);
         Head("More");
@@ -331,9 +333,15 @@ public partial class PagesView
         Row("\uE72E", "Broom sends nothing about you", "No ads, no tracking, no passwords read", null);
         Row("\uE74D", "Your own files go to the Recycle Bin", "Temporary files are deleted right away", null);
         Head("New in this version");
-        Row("\uEA18", "Safety check", "Gaps in the protection, odd startup apps and changed settings", null);
-        Row("\uEBE8", "Virus scan", "With ClamAV, a free scanner, when you ask for it", null);
-        Row("\uE72E", "One yes for everything", "Allow all at the start, instead of a question for each step", null);
-        Head("Thanks to"); Row("\uE8D2", "Quicksand, the font by Andrew Paglinawan", "Layout inspired by Microsoft PC Manager, not made by Microsoft", null);
+        Row("\uE790", "Two styles", "Classic, or House with rooms and a cat that cleans. Choose in Settings", null);
+        Row("\uEA18", "Safety overview", "One clear status on top of Safety, and what to do next", null);
+        Row("\uE785", "Weak spots", "Old apps, missing updates and unsafe settings", null);
+        Row("\uE701", "Wi-Fi check", "Warns you if the network is badly protected", null);
+        Row("\uE72E", "Tracker help", "Opens the right privacy setting in each browser", null);
+        Row("\uE8A5", "Scan one file", "Drop a download on Broom before you open it", null);
+        Row("\uE787", "Weekly safety reminder", "Off until you turn it on under Safety", null);
+        Row("\uEA86", "Browser extensions", "What each one can read and change", null);
+        Row("\uE722", "Camera, microphone and screen", "Which apps may use them", null);
+        Head("Thanks to"); Row("\uE8D2", "Quicksand, the font by Andrew Paglinawan", "Classic's layout is inspired by Microsoft PC Manager, not made by Microsoft", null); Row("\uE8D2", "Caprasimo, the font of the titles in House", "By the Caprasimo Project Authors. Both fonts have the SIL Open Font License 1.1", null);
     }
 }

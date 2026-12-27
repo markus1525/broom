@@ -24,6 +24,8 @@ public static class Welcome
         "•  the names, sizes and dates of files. It looks inside files only to find copies and similar photos, when you ask\n" +
         "•  for a safety check, when you ask: how Windows' protection is set, the whole command of each startup app, the hosts file, the proxy, and if work or school manages this device\n" +
         "•  for a virus scan, when you ask: ClamAV, a free scanner you can get, looks inside your files on this device\n" +
+        "•  for a scan of one file, when you ask: Microsoft Defender or ClamAV looks inside that file. Defender follows its own settings in Windows, so it may ask Microsoft about it\n" +
+        "•  when you ask: which extensions your browsers have and what they may do, and Windows' list of apps that may use the camera, microphone and screen\n" +
         "•  your Windows account name and picture, for the Account page\n\n" +
         "Broom changes these only after you choose it:\n" +
         "•  apps: remove or update them, and remove what they leave behind\n" +
@@ -47,12 +49,12 @@ public static class Welcome
         "You can open Broom again at any time. It will ask you again.";
 
     // Its own window, made before the real one, so nothing of Broom has started yet.
-    static Window win; static TextBlock title, text; static Button yes, no;
+    static bool fresh; static Window win; static TextBlock title, text; static Button yes, no;
     static void Make()
     {
         using (var s = Assembly.GetExecutingAssembly().GetManifestResourceStream("Broom.xaml")) win = (Window)XamlReader.Load(s);
         string dir = AppDomain.CurrentDomain.BaseDirectory; if (File.Exists(Path.Combine(dir, "Quicksand.otf"))) win.FontFamily = new FontFamily(new Uri(dir), "./#Quicksand, Segoe UI");
-        Colours.Set(win, string.Join("", Notes.Read("look.txt")) == "light"); Bigger.Set(win, Prefs.Get("bigger", "off") == "on");
+        House.On = Prefs.Get("style", "") == "house"; Colours.Set(win, string.Join("", Notes.Read("look.txt")) == "light"); Bigger.Set(win, Prefs.Get("bigger", "off") == "on");
         title = (TextBlock)win.FindName("SheetTitle"); text = (TextBlock)win.FindName("SheetText"); yes = (Button)win.FindName("SheetYes"); no = (Button)win.FindName("SheetNo");
         ((UIElement)win.FindName("Main")).Visibility = Visibility.Collapsed; ((UIElement)win.FindName("Sheet")).Visibility = Visibility.Visible; ((Grid)win.FindName("Sheet")).Background = Brushes.Transparent;
         ((ScrollViewer)win.FindName("LeftScroll")).MaxHeight = 520; yes.Style = (Style)win.FindResource("Primary");
@@ -67,7 +69,7 @@ public static class Welcome
         yes.Click += delegate {
             if (agreed) { allow(); return; }
             if (second) { first(); return; }
-            if (unsaved || Prefs.Set("agreed", "yes")) { agreed = true; Windows((a, s) => { allow = a; skip = s; }, false); return; }
+            if (unsaved || Prefs.Set("agreed", "yes")) { agreed = fresh = true; Windows((a, s) => { allow = a; skip = s; }, false); return; }
             unsaved = true; title.Text = "Broom can't save here"; yes.Content = "Open anyway"; no.Content = "Close Broom";
             text.Text = "Windows doesn't let Broom write in its own folder:\n" + AppDomain.CurrentDomain.BaseDirectory + "\n\nYour answer, settings and history would be lost each time, and steps that need an administrator won't work.\n\nClose Broom, move its folder to one of your own, such as Documents, and open it there.";
         };
@@ -83,7 +85,12 @@ public static class Welcome
         {
             title.Text = head; text.Text = body; yes.Content = y; no.Content = n; no.Visibility = n == "" ? Visibility.Collapsed : Visibility.Visible; ((ScrollViewer)win.FindName("LeftScroll")).ScrollToTop(); yes.Focus(); on(a, s);
         };
-        Action end = delegate { win.Close(); };
+        Action end = delegate
+        {
+            if (!fresh || Prefs.Get("style", "") != "") { win.Close(); return; } // who had Broom before stays with Classic, and is told once about the other
+            bool house = false; Prefs.Set("style", "classic"); page("How should Broom look?", "Both do the same. You can change it any time in Settings.", "Continue", "", delegate { Prefs.Set("style", house ? "house" : "classic"); win.Close(); }, delegate { win.Close(); });
+            ((Border)win.FindName("SheetCard")).MaxWidth = 720; var left = (StackPanel)win.FindName("Left"); left.Children.Clear(); left.Children.Add(StylePick.Make(win, false, x => house = x));
+        };
         Action folders = delegate
         {
             if (!Notices.Guarded) { end(); return; }

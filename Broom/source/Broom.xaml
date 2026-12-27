@@ -35,6 +35,8 @@
     <SolidColorBrush x:Key="Use6" Color="#D6C9FF"/>
     <SolidColorBrush x:Key="UseRest" Color="#8791BE"/>
     <SolidColorBrush x:Key="Good" Color="#5FD9A6"/><SolidColorBrush x:Key="GoodTint" Color="#234066"/><SolidColorBrush x:Key="GoodEdge" Color="#3A7E80"/><SolidColorBrush x:Key="Care" Color="#FFCD5F"/><SolidColorBrush x:Key="CareBar" Color="#FFCD5F"/><SolidColorBrush x:Key="CareTint" Color="#3B3C5B"/><SolidColorBrush x:Key="CareEdge" Color="#80705C"/><SolidColorBrush x:Key="WarnTint" Color="#3D3360"/><SolidColorBrush x:Key="WarnEdge" Color="#8B556E"/>
+    <SolidColorBrush x:Key="OnCoral" Color="#161C46"/><SolidColorBrush x:Key="CardEdge" Color="#26326F"/><SolidColorBrush x:Key="CardOver" Color="#BCC4E6"/><SolidColorBrush x:Key="CardBack" Color="#18235A"/><SolidColorBrush x:Key="Ring2" Color="#00000000"/><SolidColorBrush x:Key="Earth" Color="#0C103A"/><SolidColorBrush x:Key="Halo" Color="#00000000"/>
+    <CornerRadius x:Key="Round">10</CornerRadius><FontFamily x:Key="TitleFont">Segoe UI</FontFamily><FontWeight x:Key="TitleWeight">Bold</FontWeight>
     <SolidColorBrush x:Key="IsoTop" Color="#6C79B4"/>
     <SolidColorBrush x:Key="IsoLeft" Color="#4B5793"/>
     <SolidColorBrush x:Key="IsoRight" Color="#38427A"/>
@@ -47,7 +49,7 @@
     <FontFamily x:Key="Symbols">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
 
     <Style x:Key="Focus"><Setter Property="Control.Template"><Setter.Value><ControlTemplate>
-      <Border Margin="-3" CornerRadius="13" BorderThickness="2" BorderBrush="{DynamicResource Ring}"/>
+      <Grid><Border Margin="-3" CornerRadius="13" BorderThickness="2" BorderBrush="{DynamicResource Ring}"/><Border Margin="-7" CornerRadius="15" BorderThickness="2" BorderBrush="{DynamicResource Ring2}"/></Grid>
     </ControlTemplate></Setter.Value></Setter></Style>
 
     <Style TargetType="Button">
@@ -59,11 +61,11 @@
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
-        <Border x:Name="B" CornerRadius="10" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}">
+        <Grid><Border x:Name="B" CornerRadius="{DynamicResource Round}" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}">
           <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-        </Border>
+        </Border><Border x:Name="O" Margin="-2" CornerRadius="9" BorderThickness="2" BorderBrush="{DynamicResource Halo}" Visibility="Hidden" IsHitTestVisible="False"/></Grid>
         <ControlTemplate.Triggers>
-          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Cream}"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="B" Property="BorderBrush" Value="{DynamicResource Cream}"/><Setter TargetName="O" Property="Visibility" Value="Visible"/></Trigger>
           <Trigger Property="IsPressed" Value="True"><Setter TargetName="B" Property="Opacity" Value="0.8"/></Trigger>
           <Trigger Property="IsEnabled" Value="False"><Setter TargetName="B" Property="Opacity" Value="0.45"/></Trigger>
         </ControlTemplate.Triggers>
@@ -73,7 +75,7 @@
       <Setter Property="Background" Value="{DynamicResource Main}"/><Setter Property="BorderBrush" Value="{DynamicResource Bar}"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/>
     </Style>
     <Style x:Key="Danger" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-      <Setter Property="Background" Value="{DynamicResource Coral}"/><Setter Property="BorderBrush" Value="{DynamicResource Coral}"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+      <Setter Property="Background" Value="{DynamicResource Coral}"/><Setter Property="BorderBrush" Value="{DynamicResource Coral}"/><Setter Property="Foreground" Value="{DynamicResource OnCoral}"/>
     </Style>
     <Style x:Key="Small" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
       <Setter Property="Padding" Value="14,6"/><Setter Property="FontSize" Value="14"/><Setter Property="MinHeight" Value="36"/>
@@ -98,12 +100,35 @@
     </Style>
 
     <Style x:Key="Card" TargetType="Border">
-      <Setter Property="Background" Value="{DynamicResource Panel}"/><Setter Property="CornerRadius" Value="12"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource Rule}"/><Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Background" Value="{DynamicResource CardBack}"/><Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource CardEdge}"/><Setter Property="BorderThickness" Value="1"/>
       <Setter Property="Padding" Value="16,12"/><Setter Property="Margin" Value="0,0,12,8"/>
     </Style>
-    <Style x:Key="PageTitleText" TargetType="TextBlock"><Setter Property="FontSize" Value="24"/><Setter Property="FontWeight" Value="Bold"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
+    <!-- The style House: lines instead of cards, and smaller buttons. House.cs puts these in the place of the ones above -->
+    <Style x:Key="HouseCard" TargetType="Border">
+      <Setter Property="Background" Value="{DynamicResource CardBack}"/><Setter Property="CornerRadius" Value="7"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource CardEdge}"/><Setter Property="BorderThickness" Value="2"/>
+      <Setter Property="Padding" Value="6,7"/><Setter Property="Margin" Value="-8,0,4,2"/>
+    </Style>
+    <Style x:Key="HouseSmall" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Padding" Value="10,3"/><Setter Property="FontSize" Value="12.5"/><Setter Property="MinHeight" Value="28"/><Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+    <Style x:Key="Wide" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Padding" Value="10,6"/><Setter Property="FontSize" Value="13.5"/><Setter Property="MinHeight" Value="34"/><Setter Property="BorderBrush" Value="Transparent"/><Setter Property="Margin" Value="0,8,12,0"/>
+    </Style>
+    <Style x:Key="PanelLine" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+      <Setter Property="Background" Value="Transparent"/><Setter Property="FontWeight" Value="Normal"/><Setter Property="Padding" Value="7,6"/><Setter Property="Margin" Value="-7,0,1,0"/><Setter Property="MinHeight" Value="36"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Grid><Border CornerRadius="7" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}"><ContentPresenter VerticalAlignment="Center"/></Border><Border x:Name="O" CornerRadius="7" BorderThickness="2" BorderBrush="{DynamicResource Cream}" Visibility="Hidden"/></Grid>
+        <ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter TargetName="O" Property="Visibility" Value="Visible"/></Trigger></ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style x:Key="WideMain" TargetType="Button" BasedOn="{StaticResource Wide}">
+      <Setter Property="MinHeight" Value="40"/><Setter Property="Background" Value="{DynamicResource Main}"/><Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+    </Style>
+    <Style x:Key="PageTitleText" TargetType="TextBlock"><Setter Property="FontSize" Value="24"/><Setter Property="FontFamily" Value="{DynamicResource TitleFont}"/><Setter Property="FontWeight" Value="{DynamicResource TitleWeight}"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
     <Style x:Key="CardTitle" TargetType="TextBlock"><Setter Property="FontSize" Value="16"/><Setter Property="FontWeight" Value="Bold"/></Style>
+    <Style x:Key="HouseHead" TargetType="TextBlock"><Setter Property="FontSize" Value="13.5"/><Setter Property="FontWeight" Value="SemiBold"/></Style>
     <Style x:Key="Note" TargetType="TextBlock"><Setter Property="Foreground" Value="{DynamicResource Soft}"/><Setter Property="FontSize" Value="12"/><Setter Property="TextWrapping" Value="Wrap"/></Style>
     <Style x:Key="Value" TargetType="TextBlock" BasedOn="{StaticResource Note}"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style>
     <Style x:Key="RowIcon" TargetType="TextBlock">
@@ -192,13 +217,13 @@
       <Setter Property="Foreground" Value="{DynamicResource Soft}"/><Setter Property="FontWeight" Value="SemiBold"/><Setter Property="FontSize" Value="14"/><Setter Property="Cursor" Value="Hand"/><Setter Property="FocusVisualStyle" Value="{StaticResource Focus}"/>
       <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
         <Border Background="Transparent" Padding="14,9"><DockPanel>
-          <Border x:Name="Pill" DockPanel.Dock="Right" Width="38" Height="22" CornerRadius="11" Background="{DynamicResource PanelHi}" BorderBrush="{DynamicResource Soft}" BorderThickness="1.5">
+          <Grid DockPanel.Dock="Right"><Border x:Name="Pill" Width="38" Height="22" CornerRadius="11" Background="{DynamicResource PanelHi}" BorderBrush="{DynamicResource Soft}" BorderThickness="1.5">
             <Ellipse x:Name="Knob" Width="12" Height="12" Margin="3,0" HorizontalAlignment="Left" Fill="{DynamicResource Soft}"/>
-          </Border>
+          </Border><Border x:Name="O" Margin="-3" CornerRadius="14" BorderThickness="2" BorderBrush="{DynamicResource Halo}" Visibility="Hidden"/></Grid>
           <ContentPresenter VerticalAlignment="Center"/>
         </DockPanel></Border>
         <ControlTemplate.Triggers>
-          <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Cream}"/></Trigger>
+          <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{DynamicResource Cream}"/><Setter TargetName="O" Property="Visibility" Value="Visible"/></Trigger>
           <Trigger Property="IsChecked" Value="True">
             <Setter TargetName="Pill" Property="Background" Value="{DynamicResource Main}"/><Setter TargetName="Pill" Property="BorderBrush" Value="{DynamicResource Bar}"/>
             <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/><Setter TargetName="Knob" Property="Fill" Value="{DynamicResource Ink}"/>
@@ -220,9 +245,27 @@
 
   <Grid>
     <Grid x:Name="Main">
-      <Grid.ColumnDefinitions><ColumnDefinition Width="86"/><ColumnDefinition/></Grid.ColumnDefinitions>
+      <Grid.ColumnDefinitions><ColumnDefinition x:Name="LeftSide" Width="86"/><ColumnDefinition x:Name="RightSide"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
 
-      <DockPanel Margin="0,4,0,8">
+      <!-- Only in the style House. Rooms.cs fills these -->
+      <Border x:Name="HouseBar" Grid.ColumnSpan="2" Height="54" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Rule}" BorderThickness="0,0,0,1" Padding="12,0" Visibility="Collapsed"><DockPanel>
+        <StackPanel x:Name="HouseTools" DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
+          <Button x:Name="HouseCheck" Content="Check everything" Style="{DynamicResource Small}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+          <Border x:Name="HouseFind" Width="196" Height="32" CornerRadius="7" Background="{DynamicResource Track}" BorderBrush="{DynamicResource Field}" BorderThickness="1" VerticalAlignment="Center" Margin="0,0,8,0"><Grid>
+            <TextBlock Text="&#xE721;" FontFamily="{StaticResource Symbols}" FontSize="14" Foreground="{DynamicResource Soft}" Margin="9,0,0,0" HorizontalAlignment="Left" VerticalAlignment="Center" IsHitTestVisible="False"/>
+            <TextBlock x:Name="HouseHint" Text="Find a tool or an app" Foreground="{DynamicResource Soft}" FontSize="13" Margin="31,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+            <TextBox x:Name="HouseSearch" AutomationProperties.Name="Find a tool or an app" Background="Transparent" Foreground="{DynamicResource Cream}" CaretBrush="{DynamicResource Cream}" BorderThickness="0" FontSize="13" Margin="28,0,6,0" VerticalContentAlignment="Center"/>
+          </Grid></Border>
+        </StackPanel>
+        <StackPanel x:Name="HouseBack" DockPanel.Dock="Left" VerticalAlignment="Center"/>
+        <StackPanel VerticalAlignment="Center" Margin="4,0,12,0"><TextBlock x:Name="HouseTitle" FontWeight="Bold" TextTrimming="CharacterEllipsis"/><TextBlock x:Name="HouseLine" Style="{StaticResource Note}" TextWrapping="NoWrap" TextTrimming="CharacterEllipsis"/></StackPanel>
+      </DockPanel></Border>
+      <Grid x:Name="HouseLeft" Grid.Row="1" Background="{DynamicResource Panel}" Visibility="Collapsed"><Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <Grid x:Name="Stage" ClipToBounds="True"/>
+        <Border x:Name="Ground" Grid.Row="1" MinHeight="52" Background="{DynamicResource Earth}" Padding="20,8"><Grid><TextBlock x:Name="GroundHint" Foreground="{DynamicResource Cream}" FontSize="13.5" TextWrapping="Wrap" HorizontalAlignment="Center" VerticalAlignment="Center"/><DockPanel x:Name="GroundLine" HorizontalAlignment="Center"/></Grid></Border>
+      </Grid>
+
+      <DockPanel x:Name="SideMenu" Grid.Row="1" Margin="0,4,0,8">
         <StackPanel DockPanel.Dock="Bottom">
           <Grid><RadioButton x:Name="TabNotices" GroupName="Tabs" Style="{StaticResource Nav}" Tag="&#xEA8F;" Content="Notices"/>
             <Ellipse x:Name="BellDot" Width="10" Height="10" Fill="{DynamicResource Bar}" Stroke="{DynamicResource Side}" StrokeThickness="1.5" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="18,6,0,0" IsHitTestVisible="False" Visibility="Collapsed"/></Grid>
@@ -242,9 +285,9 @@
         </StackPanel></ScrollViewer>
       </DockPanel>
 
-      <Border Grid.Column="1" CornerRadius="14,0,0,0" Background="{DynamicResource Back}"/>
-      <Border Grid.Column="1" CornerRadius="14,0,0,0" Background="{DynamicResource Sky}" IsHitTestVisible="False"/>
-      <Grid Grid.Column="1" Margin="24,22,12,12">
+      <Border x:Name="BodyBack" Grid.Row="1" Grid.Column="1" CornerRadius="14,0,0,0" Background="{DynamicResource Back}"/>
+      <Border Grid.Row="1" Grid.Column="1" CornerRadius="14,0,0,0" Background="{DynamicResource Sky}" IsHitTestVisible="False"/>
+      <Grid x:Name="Body" Grid.Row="1" Grid.Column="1" Margin="24,22,12,12">
         <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
 
         <DockPanel x:Name="PageHead" Margin="0,0,12,10">
@@ -268,7 +311,7 @@
           <RadioButton GroupName="Order" Style="{StaticResource Chip}" Tag="maker" Content="Company" AutomationProperties.Name="Sort by company, A to Z"/>
         </WrapPanel>
         <DockPanel x:Name="MakerBar" Margin="0,0,12,8">
-          <Button x:Name="MakerCheck" DockPanel.Dock="Right" Content="Check the companies" Style="{StaticResource Small}" VerticalAlignment="Center" Margin="12,0,0,0"/>
+          <Button x:Name="MakerCheck" DockPanel.Dock="Right" Content="Check the companies" Style="{DynamicResource Small}" VerticalAlignment="Center" Margin="12,0,0,0"/>
           <Grid VerticalAlignment="Center">
             <TextBlock x:Name="MakerHint" Style="{StaticResource Note}" Text="Each app names its own company. Broom can check which names are real."/>
             <WrapPanel x:Name="MakerChips" Margin="0,0,0,-6" Visibility="Collapsed">
@@ -374,7 +417,7 @@
                   </StackPanel>
                 </DockPanel>
               </Grid></Border>
-              <Border Style="{StaticResource Card}" Padding="20,16" Margin="0,0,12,16" CornerRadius="14"><StackPanel>
+              <Border Style="{DynamicResource Card}" Padding="20,16" Margin="0,0,12,16" CornerRadius="14"><StackPanel>
                 <UniformGrid x:Name="Meters" Columns="4" Margin="0,0,0,14"/>
                 <Button x:Name="ScanAgain" AutomationProperties.Name="Start health check" Style="{StaticResource Primary}" Height="46" HorizontalAlignment="Stretch">
                   <StackPanel Orientation="Horizontal">
@@ -388,7 +431,7 @@
             </StackPanel>
             <StackPanel x:Name="HomePage" Visibility="Collapsed">
               <DockPanel Margin="0,0,12,10">
-                <Button x:Name="TipBack" DockPanel.Dock="Right" Content="Back" Style="{StaticResource Small}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+                <Button x:Name="TipBack" DockPanel.Dock="Right" Content="Back" Style="{DynamicResource Small}" VerticalAlignment="Center" Margin="16,0,0,0"/>
                 <StackPanel><TextBlock x:Name="TipTitle" Style="{StaticResource PageTitleText}"/><TextBlock x:Name="TipNote" Style="{StaticResource Note}" Margin="0,2,0,0"/></StackPanel>
               </DockPanel>
               <StackPanel x:Name="TipRows"/>
@@ -412,7 +455,7 @@
         <ScrollViewer x:Name="Storage" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly" Focusable="False">
           <StackPanel>
             <DockPanel Margin="0,0,12,10">
-              <Button x:Name="PageBack" DockPanel.Dock="Right" Content="Back" Style="{StaticResource Small}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+              <Button x:Name="PageBack" DockPanel.Dock="Right" Content="Back" Style="{DynamicResource Small}" VerticalAlignment="Center" Margin="16,0,0,0"/>
               <StackPanel><TextBlock x:Name="PageTitle" Style="{StaticResource PageTitleText}"/><TextBlock x:Name="PageNote" Style="{StaticResource Note}" Margin="0,2,0,0"/></StackPanel>
             </DockPanel>
             <ProgressBar x:Name="PageBar" AutomationProperties.Name="Progress" Margin="0,0,12,12" Visibility="Collapsed"/>
@@ -422,46 +465,46 @@
 
         <ScrollViewer x:Name="Startup" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly" Focusable="False"><StackPanel Margin="0,0,12,0">
           <StackPanel x:Name="StartRows"/>
-          <Button x:Name="StartupButton" Content="Open Windows startup settings" Style="{StaticResource Small}" HorizontalAlignment="Left" Margin="0,18,0,8"/>
+          <Button x:Name="StartupButton" Content="Open Windows startup settings" Style="{DynamicResource Small}" HorizontalAlignment="Left" Margin="0,18,0,8"/>
         </StackPanel></ScrollViewer>
         <ScrollViewer x:Name="Health" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly" Focusable="False">
           <Grid>
-            <Grid.ColumnDefinitions><ColumnDefinition Width="1.15*"/><ColumnDefinition/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <Grid.ColumnDefinitions><ColumnDefinition Width="1.15*"/><ColumnDefinition x:Name="HealthRight"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <StackPanel>
-              <Border Style="{StaticResource Card}"><StackPanel>
-                <DockPanel><TextBlock x:Name="RamText" DockPanel.Dock="Right" Text="Checking…" FontWeight="SemiBold" VerticalAlignment="Center"/><TextBlock Text="RAM" Style="{StaticResource CardTitle}"/></DockPanel>
+              <Border Style="{DynamicResource Card}"><StackPanel>
+                <DockPanel><TextBlock x:Name="RamText" DockPanel.Dock="Right" Text="Checking…" FontWeight="SemiBold" VerticalAlignment="Center"/><TextBlock Text="RAM" Style="{DynamicResource CardTitle}"/></DockPanel>
                 <ProgressBar x:Name="RamBar" AutomationProperties.Name="RAM in use"/>
                 <TextBlock x:Name="RamHint" Style="{StaticResource Note}" Margin="0,0,0,8"/>
                 <StackPanel x:Name="RamApps"/>
               </StackPanel></Border>
             </StackPanel>
-            <StackPanel Grid.Column="1">
-              <Border Style="{StaticResource Card}"><StackPanel>
-                <DockPanel><TextBlock x:Name="CpuText" DockPanel.Dock="Right" Text="Checking…" FontWeight="SemiBold" VerticalAlignment="Center"/><TextBlock Text="Processor" Style="{StaticResource CardTitle}"/></DockPanel>
+            <StackPanel x:Name="HealthSide" Grid.Column="1">
+              <Border Style="{DynamicResource Card}"><StackPanel>
+                <DockPanel><TextBlock x:Name="CpuText" DockPanel.Dock="Right" Text="Checking…" FontWeight="SemiBold" VerticalAlignment="Center"/><TextBlock Text="Processor" Style="{DynamicResource CardTitle}"/></DockPanel>
                 <ProgressBar x:Name="CpuBar" AutomationProperties.Name="Processor in use"/>
                 <StackPanel x:Name="CpuApps" MinHeight="120"/>
                 <TextBlock x:Name="CpuMode" Style="{StaticResource Note}" Margin="0,8,0,0"/>
-                <Button x:Name="PowerButton" Content="Change power mode" Style="{StaticResource Small}" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+                <Button x:Name="PowerButton" Content="Change power mode" Style="{DynamicResource Small}" HorizontalAlignment="Left" Margin="0,12,0,0"/>
               </StackPanel></Border>
-              <Border Style="{StaticResource Card}"><StackPanel>
-                <TextBlock Text="Heat" Style="{StaticResource CardTitle}"/>
+              <Border Style="{DynamicResource Card}"><StackPanel>
+                <TextBlock Text="Heat" Style="{DynamicResource CardTitle}"/>
                 <TextBlock x:Name="HeatText" Text="Checking…" FontWeight="SemiBold" TextWrapping="Wrap" Margin="0,8,0,4"/>
                 <TextBlock x:Name="HeatTips" Style="{StaticResource Note}"/>
               </StackPanel></Border>
-              <Border Style="{StaticResource Card}"><StackPanel>
-                <DockPanel><TextBlock x:Name="DiskText" DockPanel.Dock="Right" Text="Checking…" FontWeight="SemiBold" VerticalAlignment="Center"/><TextBlock Text="Storage" Style="{StaticResource CardTitle}"/></DockPanel>
+              <Border Style="{DynamicResource Card}"><StackPanel>
+                <DockPanel><TextBlock x:Name="DiskText" DockPanel.Dock="Right" Text="Checking…" FontWeight="SemiBold" VerticalAlignment="Center"/><TextBlock Text="Storage" Style="{DynamicResource CardTitle}"/></DockPanel>
                 <ProgressBar x:Name="DiskBar" AutomationProperties.Name="Storage in use"/>
                 <TextBlock x:Name="BinText" Style="{StaticResource Note}"/>
-                <Button x:Name="StorageButton" Content="Open Windows cleanup" Style="{StaticResource Small}" HorizontalAlignment="Left" Margin="0,12,0,0"/>
+                <Button x:Name="StorageButton" Content="Open Windows cleanup" Style="{DynamicResource Small}" HorizontalAlignment="Left" Margin="0,12,0,0"/>
               </StackPanel></Border>
-              <Border x:Name="BatCard" Style="{StaticResource Card}"><StackPanel>
-                <DockPanel><TextBlock x:Name="BatText" DockPanel.Dock="Right" Text="Checking…" FontWeight="SemiBold" VerticalAlignment="Center"/><TextBlock Text="Battery health" Style="{StaticResource CardTitle}"/></DockPanel>
+              <Border x:Name="BatCard" Style="{DynamicResource Card}"><StackPanel>
+                <DockPanel><TextBlock x:Name="BatText" DockPanel.Dock="Right" Text="Checking…" FontWeight="SemiBold" VerticalAlignment="Center"/><TextBlock Text="Battery health" Style="{DynamicResource CardTitle}"/></DockPanel>
                 <ProgressBar x:Name="BatBar" AutomationProperties.Name="Battery health compared with new"/>
                 <TextBlock x:Name="BatHint" Style="{StaticResource Note}"/>
                 <StackPanel x:Name="BatMonths"/>
               </StackPanel></Border>
-              <Border x:Name="WeekCard" Style="{StaticResource Card}"><StackPanel>
-                <DockPanel><CheckBox x:Name="WeekSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="Note RAM use this week" VerticalAlignment="Center" Margin="0,-9,-14,-9"/><TextBlock Text="RAM this week" Style="{StaticResource CardTitle}" VerticalAlignment="Center"/></DockPanel>
+              <Border x:Name="WeekCard" Style="{DynamicResource Card}"><StackPanel>
+                <DockPanel><CheckBox x:Name="WeekSwitch" DockPanel.Dock="Right" Style="{StaticResource Switch}" AutomationProperties.Name="Note RAM use this week" VerticalAlignment="Center" Margin="0,-9,-14,-9"/><TextBlock Text="RAM this week" Style="{DynamicResource CardTitle}" VerticalAlignment="Center"/></DockPanel>
                 <TextBlock x:Name="WeekHint" Style="{StaticResource Note}" Margin="0,4,0,6"/>
                 <StackPanel x:Name="WeekApps"/>
               </StackPanel></Border>
@@ -470,25 +513,31 @@
         </ScrollViewer>
         <ScrollViewer x:Name="More" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly" Focusable="False"><StackPanel x:Name="MoreRows"/></ScrollViewer>
         <ScrollViewer x:Name="History" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly" Focusable="False"><StackPanel x:Name="HistoryList"/></ScrollViewer>
+        <ScrollViewer x:Name="Room" Grid.Row="2" Visibility="Collapsed" VerticalScrollBarVisibility="Auto" PanningMode="VerticalOnly" Focusable="False"><StackPanel x:Name="RoomRows" Margin="0,0,0,10"/></ScrollViewer>
         <TextBlock x:Name="Empty" Grid.Row="2" Text="Looking for apps…" Foreground="{DynamicResource Soft}" HorizontalAlignment="Center" VerticalAlignment="Center" FontSize="16"/>
 
         <StackPanel Grid.Row="3" Margin="0,0,12,0">
+          <StackPanel x:Name="RoomWork" Margin="0,10,0,0" Visibility="Collapsed"><TextBlock x:Name="RoomWorkText" Style="{StaticResource Note}"/><ProgressBar x:Name="RoomWorkBar" AutomationProperties.Name="Progress"/><Button x:Name="RoomStop" Content="Stop" Style="{StaticResource Wide}" Margin="0,2,0,0"/></StackPanel>
+          <StackPanel x:Name="RoomEnds" Margin="0,4,-12,0" Visibility="Collapsed"/>
           <DockPanel x:Name="PickBar" Margin="0,10,0,0" Visibility="Collapsed">
             <Button x:Name="PickMove" Content="Move ticked to Recycle Bin" Style="{StaticResource Primary}"/>
-            <Button x:Name="PickExtra" Content="Tick the extra copies" Style="{StaticResource Small}" Margin="10,0,0,0"/>
+            <Button x:Name="PickExtra" Content="Tick the extra copies" Style="{DynamicResource Small}" Margin="10,0,0,0"/>
             <TextBlock x:Name="PickSum" Style="{StaticResource Note}" VerticalAlignment="Center" Margin="16,0,0,0"/>
           </DockPanel>
           <ProgressBar x:Name="TaskBar" Height="6" AutomationProperties.Name="Progress" Margin="0,10,0,0" Visibility="Collapsed"/>
-          <DockPanel>
-            <Button x:Name="Refresh" DockPanel.Dock="Right" Content="Refresh" ToolTip="F5" Style="{StaticResource Small}" Margin="0,10,0,0"/>
-            <Button x:Name="OpenBin" DockPanel.Dock="Right" Content="Open Recycle Bin" Style="{StaticResource Small}" Margin="0,10,10,0" Visibility="Collapsed"/>
-            <Button x:Name="OpenBackups" DockPanel.Dock="Right" Content="Open backups" ToolTip="To put a registry entry back, double-click its file" Style="{StaticResource Small}" Margin="0,10,10,0" Visibility="Collapsed"/>
-            <Button x:Name="Act" DockPanel.Dock="Right" Style="{StaticResource Small}" Margin="0,10,10,0" Visibility="Collapsed"/>
+          <DockPanel x:Name="FootBar">
+            <Button x:Name="Refresh" DockPanel.Dock="Right" Content="Refresh" ToolTip="F5" Style="{DynamicResource Small}" Margin="0,10,0,0"/>
+            <Button x:Name="OpenBin" DockPanel.Dock="Right" Content="Open Recycle Bin" Style="{DynamicResource Small}" Margin="0,10,10,0" Visibility="Collapsed"/>
+            <Button x:Name="OpenBackups" DockPanel.Dock="Right" Content="Open backups" ToolTip="To put a registry entry back, double-click its file" Style="{DynamicResource Small}" Margin="0,10,10,0" Visibility="Collapsed"/>
+            <Button x:Name="Act" DockPanel.Dock="Right" Style="{DynamicResource Small}" Margin="0,10,10,0" Visibility="Collapsed"/>
             <TextBlock x:Name="Status" VerticalAlignment="Center" Margin="0,10,16,0"><TextBlock.Style><Style TargetType="TextBlock" BasedOn="{StaticResource Note}"><Style.Triggers><Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
           </DockPanel>
         </StackPanel>
       </Grid>
     </Grid>
+
+    <Border x:Name="Hits" Width="330" MaxHeight="440" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,50,84,0" CornerRadius="10" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1.5" Padding="8" Visibility="Collapsed"><ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False"><StackPanel x:Name="HitRows"/></ScrollViewer></Border>
+    <Canvas x:Name="TipLayer" IsHitTestVisible="False"/>
 
     <Grid x:Name="Sheet" Background="{DynamicResource Dim}" Visibility="Collapsed" KeyboardNavigation.TabNavigation="Cycle">
       <Border x:Name="SheetCard" MaxWidth="600" Margin="32" Padding="28,24" CornerRadius="16" Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}" BorderThickness="1" VerticalAlignment="Center">

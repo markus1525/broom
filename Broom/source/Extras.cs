@@ -61,8 +61,8 @@ public static class Whole
     public static void Row(Border card, FrameworkElement end)
     {
         bool down = false; card.Cursor = Cursors.Hand;
-        card.MouseEnter += delegate { card.SetResourceReference(Border.BorderBrushProperty, "Soft"); };
-        card.MouseLeave += delegate { down = false; card.SetResourceReference(Border.BorderBrushProperty, "Rule"); };
+        card.MouseEnter += delegate { card.SetResourceReference(Border.BorderBrushProperty, "CardOver"); };
+        card.MouseLeave += delegate { down = false; card.SetResourceReference(Border.BorderBrushProperty, "CardEdge"); };
         card.MouseLeftButtonDown += delegate { down = true; };
         card.MouseLeftButtonUp += delegate {
             if (!down || !end.IsEnabled) return; down = false; // the button handles its own clicks, so they never come here
@@ -77,7 +77,7 @@ public static class Colours
         { "Back", "#F5F6FC" }, { "Side", "#E8EBF7" }, { "Panel", "#FFFFFF" }, { "PanelHi", "#DCE2F5" }, { "Line", "#AEB8DD" }, { "Rule", "#D5DBEE" },
         { "Cream", "#161C46" }, { "Soft", "#4A5382" }, { "Body", "#2B3363" }, { "OnText", "#FFFFFF" }, { "Accent", "#5B3FBF" }, { "Care", "#946200" }, { "CareBar", "#D08A00" }, { "CareTint", "#FFF5DC" }, { "CareEdge", "#E3C27C" }, { "Warn", "#B8202F" },
         { "Bar", "#7B5BD6" }, { "Track", "#DCE1F4" }, { "Thumb", "#8089B8" }, { "Field", "#8089B8" }, { "Ring", "#1F6FB2" }, { "Dim", "#99161C46" }, { "Use1", "#257DE0" }, { "Use2", "#E56BA8" }, { "Use3", "#6A3FD0" }, { "Use4", "#1597B8" }, { "Use5", "#A3207F" }, { "Use6", "#9C86E0" }, { "UseRest", "#8A93B5" }, { "Face", "#161C46" }, { "Eyes", "#C4AEFF" },
-        { "Good", "#0A7A52" }, { "GoodTint", "#E4F3EC" }, { "GoodEdge", "#A3D2BF" }, { "WarnTint", "#FBECEB" }, { "WarnEdge", "#E5B3B1" }, { "IsoTop", "#C3CBEA" }, { "IsoLeft", "#9CA7D4" }, { "IsoRight", "#808CC0" }, { "BoardTop", "#DDE3F6" }, { "BoardLeft", "#BCC6E8" }, { "BoardRight", "#A6B1DC" } };
+        { "Good", "#0A7A52" }, { "GoodTint", "#E4F3EC" }, { "GoodEdge", "#A3D2BF" }, { "WarnTint", "#FBECEB" }, { "WarnEdge", "#E5B3B1" }, { "CardEdge", "#D5DBEE" }, { "CardOver", "#4A5382" }, { "CardBack", "#FFFFFF" }, { "IsoTop", "#C3CBEA" }, { "IsoLeft", "#9CA7D4" }, { "IsoRight", "#808CC0" }, { "BoardTop", "#DDE3F6" }, { "BoardLeft", "#BCC6E8" }, { "BoardRight", "#A6B1DC" } };
     static readonly Dictionary<string, string> lightPaint = new Dictionary<string, string> {
         { "Hero", "<LinearGradientBrush xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' StartPoint='0,0' EndPoint='1,0.6'><GradientStop Color='#FFFFFF' Offset='0'/><GradientStop Color='#EEF2FF' Offset='0.55'/><GradientStop Color='#CFDBFA' Offset='1'/></LinearGradientBrush>" },
         { "Sky", "<RadialGradientBrush xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Center='0.9,0' GradientOrigin='0.9,0' RadiusX='0.8' RadiusY='0.7'><GradientStop Color='#5588AEF5' Offset='0'/><GradientStop Color='#0088AEF5' Offset='1'/></RadialGradientBrush>" } };
@@ -86,7 +86,7 @@ public static class Colours
 
     public static void Set(Window win, bool on)
     {
-        foreach (var c in light)
+        House.Undo(win); foreach (var c in light)
         {
             if (!dark.ContainsKey(c.Key)) dark[c.Key] = win.Resources[c.Key];
             win.Resources[c.Key] = on ? new SolidColorBrush((Color)ColorConverter.ConvertFromString(c.Value)) : dark[c.Key];
@@ -96,7 +96,7 @@ public static class Colours
             if (!dark.ContainsKey(c.Key)) dark[c.Key] = win.Resources[c.Key];
             win.Resources[c.Key] = on ? System.Windows.Markup.XamlReader.Parse(c.Value) : dark[c.Key];
         }
-        Light = on;
+        Light = on; House.Paint(win, on);
     }
 
     // What a result means: 0 is fine (green), 1 is be careful (yellow), 2 is a real problem (red). Lavender is for everything that isn't a result.
@@ -464,7 +464,7 @@ public static class AppIcons
     // The picture in front of a row: an app's icon, a symbol, or the first letter of its name.
     public static FrameworkElement Tile(Window win, ImageSource icon, string name, string symbol, double size)
     {
-        var g = new Grid { Width = size, Height = size, Margin = new Thickness(0, 0, size > 30 ? 14 : 11, 0), VerticalAlignment = VerticalAlignment.Center };
+        if (House.On && size > 24) size = 24; var g = new Grid { Width = size, Height = size, Margin = new Thickness(0, 0, size > 30 ? 14 : 11, 0), VerticalAlignment = VerticalAlignment.Center };
         if (icon != null) { var i = new Image { Source = icon }; RenderOptions.SetBitmapScalingMode(i, BitmapScalingMode.HighQuality); g.Children.Add(i); return g; }
         bool letter = symbol == "";
         var t = new TextBlock { Text = letter ? name.Substring(0, 1).ToUpperInvariant() : symbol, FontSize = letter ? size * 0.48 : Math.Min(22, size * 0.8), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };

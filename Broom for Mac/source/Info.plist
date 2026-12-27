@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+	<key>CFBundleIdentifier</key><string>BUNDLE_ID</string>
+	<key>CFBundleName</key><string>BUNDLE_NAME</string>
+	<key>CFBundleExecutable</key><string>Broom</string>
+	<key>CFBundleIconFile</key><string>Broom</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
+	<key>CFBundleShortVersionString</key><string>1.6</string>
+	<key>CFBundleVersion</key><string>9</string>
+	<key>LSMinimumSystemVersion</key><string>13.0</string>
+	<key>LSApplicationCategoryType</key><string>public.app-category.utilities</string>
+	<key>NSHighResolutionCapable</key><true/>
+	<key>ATSApplicationFontsPath</key><string>.</string>
+	<key>NSHumanReadableCopyright</key><string>Developed by Markus</string>
+	<key>NSDocumentsFolderUsageDescription</key><string>To find files you can clear. Broom only looks, and changes nothing until you choose it.</string>
+	<key>NSDesktopFolderUsageDescription</key><string>To find files you can clear. Broom only looks, and changes nothing until you choose it.</string>
+	<key>NSDownloadsFolderUsageDescription</key><string>To find files you can clear. Broom only looks, and changes nothing until you choose it.</string>
+</dict></plist>

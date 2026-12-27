@@ -5,7 +5,7 @@
 <h1 align="center">Broom</h1>
 
 <p align="center">
-  A small, free care app for Windows 10 and 11, for laptops and desktops of any maker.<br>
+  A small, free care app for Windows 10 and 11, and for the Mac.<br>
   It checks your device, clears old files and removes apps. It always asks first.<br>
   <b>Your data stays on your device, in your hands.</b>
 </p>
@@ -13,18 +13,31 @@
 <p align="center">
   <a href="https://github.com/markus1525/broom/releases/latest"><img src="https://img.shields.io/github/v/release/markus1525/broom?label=version&color=B79CFF" alt="Latest version"></a>
   <img src="https://img.shields.io/badge/Windows-10%20and%2011-2B3C8F" alt="Made for Windows 10 and 11">
+  <img src="https://img.shields.io/badge/macOS-13%20or%20newer-2B3C8F" alt="Made for macOS 13 or newer">
   <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-2B3C8F" alt="MIT licence"></a>
 </p>
 
 <p align="center">
   <a href="https://github.com/markus1525/broom/releases/latest"><b>Download</b></a> ·
-  <a href="#install">Install</a> ·
+  <a href="#install">Install on Windows</a> ·
+  <a href="#install-on-a-mac">Install on a Mac</a> ·
   <a href="#features">Features</a> ·
   <a href="#your-privacy">Privacy</a> ·
   <a href="docs/Guide.md">Full guide</a>
 </p>
 
-![Broom's Home page in dark mode, with the health check button and tools](Pictures/dark/home.png)
+![Broom in the style House: a house with a room for each part, and a cat](Pictures/dark/house.png)
+
+## Two styles
+
+You choose at the first start, and any time in Settings. Both do the same.
+
+| Classic | House |
+|---|---|
+| ![The style Classic, with cards and a menu at the side](Pictures/dark/home.png) | ![The style House in light mode](Pictures/light/house.png) |
+| Cards and a menu at the side | A room for each part, and a cat that cleans |
+
+In House a light goes on where something needs you. Everything you can click shows a border when the pointer is on it, and pictures and icons say what a click does.
 
 ## How it can help you
 
@@ -62,6 +75,7 @@ You don't need to know much about computers. Broom uses short, plain words and t
 | Your Windows account name and picture | For the Account page |
 | Your apps, their companies, what is running and what starts with Windows | For Apps, Startup and Health |
 | How Windows' protection is set, the whole command of each startup app, the hosts file, the proxy, and if work or school manages the device | Only when you start a **Safety check** |
+| Your browsers' extensions and what they may do, the apps that may use the camera, microphone and screen, and how your Wi-Fi is protected | Only when you start one of those checks. It never reads your history, cookies or passwords |
 | Your files in Downloads, Desktop and Documents, and your programs | Only when you start a **Virus scan**. ClamAV, a free scanner you can get, looks inside them on your device |
 | Names, sizes and dates of files | To find what can be cleaned. It looks inside your own files only to find copies and similar photos, when you ask |
 
@@ -109,10 +123,16 @@ One button looks at speed, heat, storage, battery, startup apps and temporary fi
 
 ### Safety
 
-New in 2.0. Broom only looks when you ask. It doesn't watch in the background and doesn't replace your antivirus.
+Broom only looks when you ask. It doesn't watch in the background and doesn't replace your antivirus.
 
+- **One status on top:** says how things look, and the one thing to do next
 - **Safety check:** looks for gaps in Windows' protection, odd startup apps and changed internet settings
 - **Virus scan:** looks at programs, installers, zip files and documents with ClamAV, a free scanner. Broom asks before it gets it, about 220 MB, plus a virus list of about 110 MB
+- **Scan one file:** drop a download on Broom before you open it
+- **Weak spots:** old apps, missing updates and unsafe settings
+- **Wi-Fi check:** warns you if the network you're on is badly protected
+- **Browser extensions, camera and microphone:** what each extension can read, and which apps may use the camera, microphone and screen
+- **Tracker help:** leads you to the right privacy setting in each browser
 
 | Dark | Light |
 |---|---|
@@ -133,12 +153,28 @@ New in 2.0. Broom only looks when you ask. It doesn't watch in the background an
 
 ### Easy to use
 
+- Two styles, Classic and House
 - Light and dark mode
 - Bigger text
 - Search for any tool, setting or app from Home
 - An optional daily look and weekly reminder, both off at first
 
 The [full guide](docs/Guide.md) explains every page.
+
+## Install on a Mac
+
+You need macOS 13 or newer, on a Mac with an Apple or an Intel chip.
+
+1. Open the [latest release](https://github.com/markus1525/broom/releases/latest) and download the file that starts with `Broom-for-Mac`
+2. Open the file in Downloads. `Broom` appears next to it. Drag it to your **Applications** folder
+3. Double-click Broom. macOS says that Apple couldn't check it. Press **Done**, not Move to Trash
+4. Open **System Settings**, then **Privacy & Security**, and scroll down. Next to the line about Broom, press **Open Anyway** and confirm
+5. Broom opens now, and also every next time
+
+> [!NOTE]
+> macOS shows this message because Apple only checks apps of developers who pay for an account. Only do this if you downloaded Broom from this page and trust it. You can read the [source code](Broom%20for%20Mac/source) and [build it yourself](Broom%20for%20Mac/README.md).
+
+Broom for Mac doesn't update itself yet. For a new version, download it again and replace the old one. [More about the Mac version](Broom%20for%20Mac/README.md).
 
 ## Install
 
@@ -196,17 +232,17 @@ If you choose No, that step isn't done and Broom tells you. Later, Broom opens w
 ## Questions
 
 **Which Windows does it work on?**
-Windows 10 and 11. It doesn't work on a Mac, and it isn't made for Windows 7 or 8: they miss icons, Store apps and the app installer that Broom uses.
+Windows 10 and 11. For a Mac there is a version of its own. Broom isn't made for Windows 7 or 8: they miss icons, Store apps and the app installer that Broom uses.
 
 **Does it work on my brand?**
 It should work on any brand, and on self-built PCs. This is what was really tried:
 
 | | |
 |---|---|
-| Worked on a real device | Version 2.0 on a desktop with Windows 10: the first start, a No and a Yes when Windows asks for permission, closing a program that runs as administrator, the safety check, the list of running apps, and the main pages. Version 1.9 there: updating Broom itself, and turning a startup app off and on. An older version, 1.7, on an HP laptop with Windows 11 |
-| Tested automatically | Every page on Windows Server 2022 and 2025, the server versions of Windows 10 and 11. Also a real virus scan with ClamAV there |
+| Worked on a real device | Version 2.3 on a desktop with Windows 10: its new safety checks. Version 2.0 on a desktop with Windows 10: the first start, a No and a Yes when Windows asks for permission, closing a program that runs as administrator, the safety check, the list of running apps, and the main pages. Version 1.9 there: updating Broom itself, and turning a startup app off and on. An older version, 1.7, on an HP laptop with Windows 11 |
+| Tested automatically | Version 2.4 with both styles, every page on Windows Server 2022 and 2025, the server versions of Windows 10 and 11. Also a real virus scan with ClamAV there |
 | Only expected to work | Devices from Dell, Lenovo, Acer, MSI, Samsung and others, AMD and Intel graphics, tablets, and PCs with an ARM processor. Broom knows the names of their tools, but nobody has tried it there yet |
-| Not tried on a real device | Version 2.0 on any laptop or on Windows 11. The virus scan. Really removing, cleaning or updating apps, renaming the device, and the message that an older Broom is still open |
+| Not tried on a real device | Version 2.4 with the style House on a real PC. Any version since 2.0 on a laptop or on Windows 11. The virus scan. Really removing, cleaning or updating apps, renaming the device, and the message that an older Broom is still open |
 
 If you try it on one of those, please [tell me how it went](https://github.com/markus1525/broom/issues).
 
@@ -221,13 +257,14 @@ Open an [issue](https://github.com/markus1525/broom/issues). Check your screensh
 
 ## For developers
 
-Broom is written in C# and WPF on .NET Framework 4.8. It builds with the compiler that comes with Windows, so there is nothing to download. See [CONTRIBUTING.md](CONTRIBUTING.md).
+Broom for Windows is written in C# and WPF on .NET Framework 4.8. It builds with the compiler that comes with Windows, so there is nothing to download. See [CONTRIBUTING.md](CONTRIBUTING.md). Broom for Mac is written in Swift.
 
 | Folder or file | What it is |
 |---|---|
-| `Broom` | Version 2.0: the app, its font and the source code |
+| `Broom` | Version 2.4 for Windows: the app, its fonts and the source code |
+| `Broom for Mac` | Version 1.6 for the Mac: the source code. The app itself is in the releases |
 | `Broom tests` | Test scripts. Read their `README.md` first |
-| `Pictures` | The logo and how 2.0 looks |
+| `Pictures` | The logo and how Broom looks |
 | `docs` | The full guide |
 | `checksums.txt` | To check that every file was copied well |
 
@@ -235,6 +272,6 @@ Broom is written in C# and WPF on .NET Framework 4.8. It builds with the compile
 
 Broom is free to use, change and share under the [MIT licence](LICENSE).
 
-The Quicksand font by Andrew Paglinawan has its own licence, the [SIL Open Font License 1.1](LICENSE-Quicksand.txt). The layout is inspired by Microsoft PC Manager. Broom isn't made by Microsoft or by any PC maker. All names belong to their owners.
+The Quicksand font by Andrew Paglinawan has its own licence, the [SIL Open Font License 1.1](LICENSE-Quicksand.txt). So has Caprasimo by the Caprasimo Project Authors, the title font of House ([licence](Broom/LICENSE-Caprasimo.txt)). The layout of Classic is inspired by Microsoft PC Manager. Broom isn't made by Microsoft or by any PC maker. All names belong to their owners.
 
 <p align="center">Developed by Markus with love 💜</p>

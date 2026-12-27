@@ -52,7 +52,7 @@ public static class Personal
     }
 #endif
 
-    const int Cloud = 0x441000; // offline, or fetched when opened
+    public const int Cloud = 0x441000; // offline, or fetched when opened
     static readonly string[] Photos = { ".jpg", ".jpeg", ".png", ".gif", ".bmp", ".webp", ".heic", ".heif", ".tif", ".tiff", ".raw", ".dng", ".cr2", ".cr3", ".nef", ".arw" };
     static readonly string[] Videos = { ".mp4", ".mov", ".mkv", ".avi", ".wmv", ".webm", ".m4v", ".3gp", ".mpg", ".mpeg", ".mts", ".m2ts" };
     static readonly string[] Music = { ".mp3", ".wav", ".m4a", ".flac", ".aac", ".ogg", ".wma", ".opus" };

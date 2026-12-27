@@ -1,6 +1,6 @@
 # Broom guide
 
-What every page and button in Broom does. New here? Start with the [README](../README.md).
+What every page and button in Broom does. This guide is about the Windows version. The [Mac version](../Broom%20for%20Mac/README.md) has the same pages. New here? Start with the [README](../README.md).
 
 ## Pages
 
@@ -11,12 +11,24 @@ What every page and button in Broom does. New here? Start with the [README](../R
 | Apps | See, sort and remove apps |
 | Startup | Choose which apps open with Windows |
 | Health | RAM, processor, heat, storage and battery |
-| Safety | Safety check, and a virus scan with ClamAV |
+| Safety | Safety check, virus scan, scan of one file, weak spots, Wi-Fi, browser extensions, camera and microphone, tracker help |
 | History | What was removed, and which leftovers went or stayed |
 | This Device | The real details of your device: name, model or main board, processor, RAM, graphics, drives, Windows. The serial number is hidden until you press Show |
 | Notices | What the daily look found |
 | Account | The Windows account and the details of your device. Broom has no account of its own |
-| Settings | Light mode, animations, bigger text, daily look, shortcuts, About |
+| Settings | The style, light mode, animations, bigger text, daily look, shortcuts, About |
+
+## Two styles
+
+**Classic** has cards and a menu at the side. It's the default, and every page below is described as it is there. **House** has the same functions in five rooms. You choose at the first start, and any time in Settings, under Appearance. It changes right away. Your settings, history and results stay.
+
+In House:
+
+- A light goes on in a room where something needs you. Click a room once to see more at the right, and again to go in
+- **Storage** has a box for each tool. A bigger box takes more space. **Startup** has a block for each app. Click one to put it to sleep. **Apps** are on shelves, a bigger picture takes more space. **Health** and **Safety** have a board with parts to click
+- **Check everything**, at the top, looks into every room. The cat shows where Broom is. It only looks
+- The book at the top is the diary, with History and Notices. The gear has Settings, This Device, Account and About
+- What you can click shows a border when the pointer is on it. A thicker one shows what is chosen, and the keyboard has its own. Pictures and icons have a tooltip
 
 ## First start
 
@@ -170,7 +182,7 @@ Shows apps with a newer version, with the old and new number side by side. It us
 
 ## Safety
 
-New in 2.0. Broom only looks when you ask. It doesn't watch in the background and doesn't replace an antivirus.
+Broom only looks when you ask. It doesn't watch in the background and doesn't replace an antivirus.
 
 ### Safety check
 
@@ -195,18 +207,40 @@ With Bitdefender or another antivirus on, Defender is off. That's fine and shows
 - ClamAV can be wrong. Let your antivirus look at the file too before you remove an app
 - If ClamAV fails, Broom says so. It never calls that clean
 
+### Scan one file
+
+Drop a file on Broom's window or icon, or press **Choose a file**. Microsoft Defender or ClamAV looks inside it before you open it. Broom never says that a file is safe, only that nothing was found.
+
+### Weak spots
+
+Unsafe settings, missing updates, and old apps in one list. Newer versions come from winget, which doesn't know every app. On Windows 10 it also says if extended updates have arrived on the device.
+
+### Wi-Fi check
+
+Says how the network you're on is protected: red for WEP, yellow for no password or the first WPA, green for WPA2 and WPA3. Newer versions of Windows 11 count this as location and may ask you once. Broom doesn't read where you are. It can't see how good the password is.
+
+### Browser extensions, camera and microphone
+
+What each extension can read and change, and which apps may use the camera, the microphone and the screen. Broom only looks, and a button leads you to the right place.
+
+### Tracker help
+
+Lists your browsers with the privacy setting to look for. Chrome, Edge and similar browsers don't let another app open their settings, so Broom copies the address. If a new tab opens, press Ctrl+V and Enter there.
+
 ## Reminders
 
 | Reminder | What it does | At first |
 |---|---|---|
 | Look once a day | At about 19:00 Broom looks for new apps, new startup apps, less than 10% free storage, and more than 1 GB of temporary files. It only notifies when there's something new | Off |
 | Weekly reminder | When you open Broom and a week has passed, it offers to look for things to clean | Off |
+| Weekly safety reminder | When you open Broom and a week has passed, it offers the safety check. The switch is on the page Safety | Off |
 | RAM this week | Notes RAM use every 30 minutes | Off |
 
 None of them cleans anything without asking.
 
 ## Settings and shortcuts
 
+- **Style:** Classic or House
 - **Light mode:** dark is the default
 - **Bigger text:** everything 15% bigger, buttons too
 - **Animations:** can be turned off
@@ -243,3 +277,4 @@ You can click anywhere on a row to open it, not only on its button.
 | 1.8 | 24 Dec 2026 | ASUS, NVIDIA and cooling apps are protected, tips fit desktops, proper startup names, more Windows 10 apps can be removed. Not released by itself, it is part of 1.9 |
 | 1.9 | 24 Dec 2026 | For Windows 10 and 11 laptops and desktops of any maker. Asks for permission on the first start, "This Device" and Account show the real details, Power instead of Battery without one, tools of 16 PC makers protected. Windows asks for permission where a step needs it, Big files over 1 GB and 10 GB, and Broom can update itself |
 | 2.0 | 26 Dec 2026 | The new page Safety, with a safety check and a virus scan with ClamAV. One page asks for all permissions, and one yes in Windows counts until Broom closes. Broom asks at the start if a permission is missing. Every running app is in the list on Health, and long file lists have Show more. Files of projects are left out or marked |
+| 2.4 | 27 Dec 2026 | The style House next to Classic. Safety got one status on top, weak spots, a Wi-Fi check, tracker help, scan of one file, browser extensions, camera and microphone, and a weekly reminder. The first version for the Mac, 1.6. The versions 2.1 to 2.3 are part of it |

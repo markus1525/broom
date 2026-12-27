@@ -199,7 +199,7 @@ public partial class HomeView
     {
         if (Checking) { if (busy) { cancel = true; checkNote.Text = "Stopping…"; } else Picture(false); return true; }
         if (open == "") return ClearFind();
-        string was = open; open = ""; page.Visibility = Visibility.Collapsed; main.Visibility = Visibility.Visible; tiles[was].Focus(); return true;
+        string was = open; open = ""; page.Visibility = Visibility.Collapsed; main.Visibility = Visibility.Visible; if (House.On) Changed(); else tiles[was].Focus(); return true;
     }
 
     // Home was clicked in the side menu: back to the tiles. A running check stays as it is.
@@ -222,8 +222,8 @@ public partial class HomeView
     public void AskScan(string then)
     {
         if (busy) { Wait(); return; }
-        ask("Start a health check?", "Broom looks at:\n•  RAM and processor use, and apps that are stuck\n•  " + (ThisPc.Desktop ? "" : "battery health, ") + "power mode and slowdowns from heat\n•  apps that start with Windows\n•  free space, and the size of temporary files, crash reports and browser caches\n\nIt only looks. Nothing is changed, and nothing leaves the device.",
-            "Start check", delegate { Start(then, null); });
+        ask(then == "Here" ? "Look for old files?" : "Start a health check?", (then == "Here" ? "This is a part of the health check. " : "") + "Broom looks at:\n•  RAM and processor use, and apps that are stuck\n•  " + (ThisPc.Desktop ? "" : "battery health, ") + "power mode and slowdowns from heat\n•  apps that start with Windows\n•  free space, and the size of temporary files, crash reports and browser caches\n\nIt only looks. Nothing is changed, and nothing leaves the device.",
+            then == "Here" ? "Look" : "Start check", delegate { Start(then, null); });
     }
 
     // F5 on the Storage page: the list that is open is made again, instead of being thrown away.
@@ -231,42 +231,43 @@ public partial class HomeView
     public void Again() { if (clean != "Tool" || busy || listed != null) AskScan("Storage"); else if (tool == null) AskUse(); else AskTool(tool); }
 
     // Once each time Broom opens, and only when the weekly reminder is on and due.
-    public void Remind()
+    public bool Remind()
     {
-        if (!AutoOn() || (DateTime.Now - LastClean()).TotalDays < 7) return;
+        if (!AutoOn() || (DateTime.Now - LastClean()).TotalDays < 7) return false;
         ask("Time for the weekly cleaning", "Broom looks for old temporary files, crash reports and browser caches.\n\nIt only looks. Nothing is removed before you say yes.",
-            "Scan now", delegate { Start("Storage", delegate { Confirm(last.Junk.Where(j => j.Safe && j.Blocked == "").ToList()); }); });
+            "Scan now", delegate { Start("Storage", delegate { Confirm(last.Junk.Where(j => j.Safe && j.Blocked == "").ToList()); }); }); return true;
     }
 
     // "quiet" is the second scan after a cleaning: it stays in the background and leaves the user where they are.
-    async void Start(string then, Action after, bool quiet = false)
+    async void Start(string then, Action after, bool quiet = false) { await StartNow(then, after, quiet); }
+    async Task StartNow(string then, Action after, bool quiet)
     {
         if (busy) return;
-        busy = true; cancel = false; rows.IsEnabled = false; Running("Checking…"); string failed = ""; bool show = !quiet && Get<RadioButton>("TabHome").IsChecked == true, stopped = false; Scan got = null; var began = DateTime.Now;
+        busy = true; cancel = false; rows.IsEnabled = false; Running("Checking…"); string failed = ""; bool show = !quiet && (Get<RadioButton>("TabHome").IsChecked == true || House.On && Get<RadioButton>("TabHealth").IsChecked == true), stopped = false; Scan got = null; var began = DateTime.Now;
         var tell = new Progress<Step>(p => {
-            if (!busy) return;
+            if (!busy) return; Seen(p, show);
             homeBar.Value = p.Percent; Running("Checking… " + p.Percent.ToString("0") + "%"); checkTitle.Text = "Checking the device… " + p.Percent.ToString("0") + "%";
-            if (show) { if (p.Value == null) { checkNote.Text = "Looking at " + p.Text; scene.Look(p.Key); } else { scene.Found(p.Key, p.Value, p.Level); Tell(p.Key, p.Value, p.Level); } }
+            if (show && !House.On) { if (p.Value == null) { checkNote.Text = "Looking at " + p.Text; scene.Look(p.Key); } else { scene.Found(p.Key, p.Value, p.Level); Tell(p.Key, p.Value, p.Level); } }
             if (clean == "Storage") { pageBar.Visibility = Visibility.Visible; pageBar.Value = p.Percent; pageNote.Text = "Scanning… " + p.Percent.ToString("0") + "%. " + p.Text; }
         }) as IProgress<Step>;
-        try { if (show) Picture(true); var apps = store(); bool calm = show && Motion.On;
+        try { if (show) { Parts.Clear(); Picture(true); } var apps = store(); bool calm = show && Motion.On;
 #if TEST
             calm |= File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "slow.txt"));
 #endif
             got = await Task.Run(() => Look(apps, calm, p => { if (cancel) throw new OperationCanceledException(); tell.Report(p); })); }
         catch (OperationCanceledException) { stopped = true; }
         catch (Exception e) { failed = e.Message; }
-        busy = false; if (got != null) last = got; rows.IsEnabled = true; Running(""); pageBar.Visibility = Visibility.Collapsed; if (show) scene.End();
+        busy = false; if (got != null) last = got; rows.IsEnabled = true; Seen(null, show); Running(""); pageBar.Visibility = Visibility.Collapsed; if (show) scene.End(); if (House.On) { Checking = false; if (got != null) { chosen.Clear(); foreach (var j in got.Junk.Where(x => x.Safe && x.Blocked == "")) chosen.Add(j.Name); } }
         if (clean == "Storage" && got == null) Storage(); // takes the half-finished percentage away
         if (stopped) { Picture(false); say("Stopped. Nothing was changed."); return; }
-        if (failed != "") { Picture(false); title.Text = "The check didn't finish"; note.Text = pageNote.Text = "Windows said: " + failed; return; }
+        if (failed != "") { Failed = "Windows said: " + failed; Picture(false); title.Text = "The check didn't finish"; note.Text = pageNote.Text = "Windows said: " + failed; return; }
         Summary(); homeBar.Visibility = Visibility.Hidden; checkTitle.Text = title.Text; checkNote.Text = needs > 0 ? "Choose a marked one below to see what helps" : "Choose one below to see more"; Get<Button>("CheckStop").Content = "Done"; foreach (var r in results.Values) r.IsEnabled = true;
         if (clean == "Storage") { var pane = Get<ScrollViewer>("Storage"); double at = pane.VerticalOffset; Storage(); if (quiet) pane.ScrollToVerticalOffset(at); }
         // Someone who went on to something else meanwhile stays there: no jump to another page, and no notice on top of another one.
-        bool free = Get<Grid>("Sheet").Visibility != Visibility.Visible && (Get<RadioButton>("TabHome").IsChecked == true || Get<RadioButton>("TabStorage").IsChecked == true);
-        if (then == "Storage") { Picture(false); if (free) GoStorage(); } else if (then != "") { Picture(false); Show(then); }
-        if (!free && !quiet) say("The health check is done. See Home.");
-        if (!quiet) Told("The health check is done", title.Text + ".", "Home", began);
+        bool free = Get<Grid>("Sheet").Visibility != Visibility.Visible && (Get<RadioButton>("TabHome").IsChecked == true || Get<RadioButton>("TabStorage").IsChecked == true || House.On && Get<RadioButton>("TabHealth").IsChecked == true);
+        if (then == "Storage") { Picture(false); if (free) GoStorage(); } else if (then == "Here") { } else if (then != "") { Picture(false); Show(then); }
+        if (!free && !quiet && !House.On) say("The health check is done. See Home."); else if (House.On && !quiet && then == "") say(title.Text + ".");
+        if (!quiet && then != "Here") Told("The health check is done", title.Text + ".", "Home", began);
         if (after != null && free) after();
     }
 
@@ -296,6 +297,7 @@ public partial class HomeView
 
     void Picture(bool on)
     {
+        if (House.On) { Checking = on; if (on) { open = ""; page.Visibility = Visibility.Collapsed; main.Visibility = Visibility.Visible; } Changed(); return; }
         Checking = on; if (on) { foreach (var r in results) { Tell(r.Key, "", 0); ((TextBlock)((DockPanel)r.Value.Content).Children[0]).Text = ""; r.Value.IsEnabled = false; } homeBar.Value = 0; homeBar.Visibility = Visibility.Visible; checkTitle.Text = "Checking the device…"; checkNote.Text = ""; Get<Button>("CheckStop").Content = "Cancel"; scene.Begin(); }
         bool home = Get<RadioButton>("TabHome").IsChecked == true; Get<Grid>("Check").Visibility = home && on ? Visibility.Visible : Visibility.Collapsed; Get<ScrollViewer>("Home").Visibility = home && !on ? Visibility.Visible : Visibility.Collapsed;
         if (home) { if (on) Motion.Enter(Get<Grid>("Check")); else { say(""); Motion.Enter(Get<ScrollViewer>("Home")); } }
@@ -365,9 +367,9 @@ public partial class HomeView
         States(); Now();
     }
 
-    public void Theme() { scene.Theme(); }
+    public void Theme() { if (!House.On) scene.Theme(); }
 
-    void Final(string key, int level, string value) { scene.Found(key, value, level); Tell(key, value, level); }
+    void Final(string key, int level, string value) { Parts[key] = new PartSeen { Value = value, Level = level }; if (!House.On) scene.Found(key, value, level); Tell(key, value, level); }
 
     // A problem tile after a scan: the colour and the sign both say how it stands.
     void Card(string name, int level, string line)
@@ -454,15 +456,15 @@ public partial class HomeView
             var part = list.Where(f => (f.Fact || f.Bad) == fact).ToList(); if (part.Count == 0) continue;
             tipRows.Children.Add(Heading(fact ? "What Broom found" : "What you can do", tipRows.Children.Count == 0 ? 4 : 18)); foreach (var f in part) tipRows.Children.Add(Row(f));
         }
-        if (!page.IsKeyboardFocusWithin) Get<Button>("TipBack").Focus();
+        if (House.On) { go("Health"); Changed(); } if (!page.IsKeyboardFocusWithin) Get<Button>("TipBack").Focus();
     }
 
     // The Storage tab. It works without a scan: only the part about leftovers needs one.
     void Storage()
     {
         clean = "Storage"; listed = null; pageNumber++; found = new List<Choice>(); picks.Clear(); Bar(here); Get<ScrollViewer>("Storage").ScrollToTop(); rows.Children.Clear(); Get<Button>("PageBack").Visibility = Visibility.Collapsed;
-        pageTitle.Text = "Storage"; pageNote.Text = "How full it is, and what can go";
-        ShowStorage();
+        pageTitle.Text = "Storage"; pageNote.Text = "How full it is, and what can go"; if (House.On) { pageTitle.Text = "Old files"; pageNote.Text = "What apps and Windows leave behind"; }
+        ShowStorage(); Changed();
     }
     UIElement Row(Finding f)
     {
@@ -510,7 +512,7 @@ public partial class HomeView
             var s = safe(); easy.Visibility = s.Count > 1 ? Visibility.Visible : Visibility.Collapsed; easy.Content = s.All(b => b.IsChecked == true) ? "Untick" : "Tick the safe ones";
         };
         var disk = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory)); double left = 100.0 * disk.AvailableFreeSpace / disk.TotalSize; bool low = left < 15;
-        rows.Children.Add(Row(new Finding { Symbol = low ? "\uE7BA" : "\uE73E", Title = low ? "Storage is nearly full (" + left.ToString("0") + "% free)" : "There is enough free space (" + left.ToString("0") + "%)", Bad = low, Serious = left < 5, Fact = true,
+        if (low || !House.On) rows.Children.Add(Row(new Finding { Symbol = low ? "\uE7BA" : "\uE73E", Title = low ? "Storage is nearly full (" + left.ToString("0") + "% free)" : "There is enough free space (" + left.ToString("0") + "%)", Bad = low, Serious = left < 5, Fact = true,
             Note = Folders.Text(disk.AvailableFreeSpace) + " of " + Folders.Text(disk.TotalSize) + " is free. " + (low ? "Windows can get slow and updates may fail. Clean up below, then look at your big files." : "Below 15%, Windows can get slow and updates may fail. " + (left >= 30 ? "Cleaning is optional." : "")) }));
         var head = new DockPanel { Margin = new Thickness(0, 14, 12, 10) }; var scan = new Button { Content = last == null ? "Scan" : "Scan again", Style = (Style)win.FindResource(last == null ? "Primary" : "Small"), FontSize = 14 }; AutomationProperties.SetName(scan, "Scan for temporary files"); scan.Click += delegate { AskScan("Storage"); };
         easy.Visibility = Visibility.Collapsed; easy.Click += delegate { var s = safe(); bool on = !s.All(b => b.IsChecked == true); foreach (var b in s) b.IsChecked = on; };
@@ -520,7 +522,7 @@ public partial class HomeView
         else { rows.Children.Add(clean); count(null, null); }
         clean.Click += delegate { Confirm(boxes.Where(b => b.IsChecked == true).Select(b => (Junk)b.Tag).ToList()); };
 
-        ToolRows();
+        if (House.On) { rows.Children.Add(Heading("More", 24)); rows.Children.Add(Row(new Finding { Symbol = "\uEB05", Title = "What fills this device", Note = "All in one picture", Button = "Look", Whole = true, Go = AskUse })); } else ToolRows(); // in House every tool is a box in the picture
         browsers = Heading("Browsers and more", 24); rows.Children.Add(browsers);
         foreach (var x in new[] { new[] { "Chrome", "chrome.exe" }, new[] { "Edge", "msedge.exe" }, new[] { "Brave", "brave.exe" } })
         {
@@ -552,16 +554,17 @@ public partial class HomeView
     async void Clean(List<Junk> picked)
     {
         if (busy) return;
-        string done; var began = DateTime.Now; var tell = Working("Cleaning…");
-        try { long got = await Task.Run(() => Cleaner.Clean(picked, tell)); SaveAuto(AutoOn(), DateTime.Now); done = "Cleaned " + Folders.Text(got) + ". Files that are in use, or that Windows keeps closed, were left alone."; }
+        string done; var began = DateTime.Now; Cleaned = -1; Cleaning = picked; var tell = Working("Cleaning…");
+        try { long got = await Task.Run(() => { var w = Stopwatch.StartNew(); long n = Cleaner.Clean(picked, tell); if (House.On && Motion.On && w.ElapsedMilliseconds < 1800) System.Threading.Thread.Sleep((int)(1800 - w.ElapsedMilliseconds)); return n; }); Cleaned = got; // in House long enough to see the cat sweep
+            SaveAuto(AutoOn(), DateTime.Now); done = "Cleaned " + Folders.Text(got) + ". Files that are in use, or that Windows keeps closed, were left alone."; }
         catch (Exception e) { done = "Cleaning stopped. Windows said: " + e.Message; }
-        chosen.Clear(); Finished(); say(done); Told("Cleaning is done", done, "Storage", began); Start("", null, true);
+        if (last != null) foreach (var j in picked) last.Junk.Remove(j); Cleaning = null; chosen.Clear(); Finished(); say(done); Told("Cleaning is done", done, "Storage", began); Start("", null, true);
     }
 
     Action<double> Working(string line)
     {
         busy = true; rows.IsEnabled = false; pageBar.Value = 0; pageBar.Visibility = Visibility.Visible; pageNote.Text = line + " 0%"; Running(line); int shown = 0;
-        var p = new Progress<int>(x => { if (busy) { pageBar.Value = x; pageNote.Text = line + " " + x + "%"; Running(line + " " + x + "%"); } }) as IProgress<int>;
+        var p = new Progress<int>(x => { if (busy) { Percent = x; pageBar.Value = x; pageNote.Text = line + " " + x + "%"; Running(line + " " + x + "%"); } }) as IProgress<int>;
         return delegate(double x) { int now = (int)x; if (now != shown) { shown = now; p.Report(now); } }; // not for every single file
     }
 

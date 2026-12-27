@@ -109,7 +109,7 @@ public partial class HomeView
     {
         if (busy) return;
         tool = t; step = 0; more = 1; var got = await Looking(t.Page, c => Personal.Mark(t.Go(c), Personal.OwnFolders()));
-        if (got != null) { found = got; ShowFound(); }
+        if (got != null) { found = got; boxes[t.Title] = got; ShowFound(); }
     }
 
     static string Count(int n, string one, string many) { return n + " " + (n == 1 ? one : many); }
@@ -145,7 +145,7 @@ public partial class HomeView
             if (shown.Count < all.Count) rows.Children.Add(ShowMore(all.Count - shown.Count, name));
         }
         if (t.Sets && groups.Count > most) rows.Children.Add(ShowMore(groups.Count - most, "groups"));
-        Bar(here); Counted(); LoadPictures(page, pictures);
+        Bar(here); Counted(); LoadPictures(page, pictures); Changed();
     }
 
     // The next part of a long list. What was ticked stays ticked, and the keyboard goes to the first new one.
@@ -249,7 +249,7 @@ public partial class HomeView
         var alone = new HashSet<string>(found.Where(c => c.Keep != "").GroupBy(c => c.Keep).Where(g => g.Count() == 1).Select(g => g.Key));
         if (tool.Sets) found.RemoveAll(c => alone.Contains(c.Keep)); else foreach (var c in found) if (alone.Contains(c.Keep)) c.Keep = "";
         if (last != null) { last.Junk.RemoveAll(j => j.Bin); last.Junk.AddRange(Cleaner.RecycleBin()); }
-        ShowFound(); // also says what is left
+        boxes[tool.Title] = found; ShowFound(); // also says what is left
         Action<string> tellEnd = delegate(string t) { if (ok < picked.Count && Notices.Guarded) Offer.Make(t + " Windows protects your folders.", "Allow Broom", delegate { Open("windowsdefender://threat"); }); else if (ok > 0) Offer.Make(t, "Open Recycle Bin", delegate { Open("shell:RecycleBinFolder"); }); else say(t); };
         tellEnd((ok == picked.Count ? "Moved to the Recycle Bin." : ok + " of " + picked.Count + " were moved. The rest are still there, because they're in use or Windows had no permission to move them.") + (changed > 0 ? " " + changed + " changed since Broom looked, so they were left alone." : "") + failed);
     }
@@ -263,7 +263,7 @@ public partial class HomeView
         var got = await Looking("Storage use", t => Personal.Use(Personal.OwnFolders(), apps, Probe.RecycleBinBytes(), total - free, d.Name, t));
         if (got == null) return;
         pageNote.Text = Folders.Text(total - free) + " of " + Folders.Text(total) + " is used, and " + Folders.Text(free) + " is free." + Personal.ClosedNote;
-        got.Add(new Slice { Name = "Free", Colour = "Track", Bytes = free });
+        got.Add(new Slice { Name = "Free", Colour = "Track", Bytes = free }); Slices = got; Changed();
         var bar = new Grid { Height = 28, Margin = new Thickness(0, 8, 12, 14) }; AutomationProperties.SetName(bar, "Storage: " + string.Join(", ", got.Select(s => s.Name + " " + Folders.Text(s.Bytes))));
         foreach (var s in got.Where(x => x.Bytes > 0))
         {

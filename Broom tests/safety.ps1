@@ -54,7 +54,7 @@ foreach ($look in 'dark', 'light') {
     foreach ($f in 'Downloads\looks bad (1).exe', "Documents\caf$([char]0xE9)\looks bad.zip", 'Documents\project\package.json', 'Documents\project\node_modules\looks bad 2.js', 'Documents\project\build\looks bad 3.exe', 'Documents\build\fine.exe', 'Documents\letter.docx', 'Desktop\empty.exe') { New-Item -ItemType Directory -Force (Split-Path "$made\$f") | Out-Null; [IO.File]::WriteAllText("$made\$f", $(if ($f -match 'empty') { '' } else { 'made up' })) }
     try {
         Open-Copy; Start-Sleep -Milliseconds 2000; Test-That 'Home has both tiles' ((Find-Name 'Safety check') -and (Find-Name 'Virus scan'))
-        Use-Tab 'TabSafety'; Test-That "title: $(Read-Id 'HeadTitle')" ((Read-Id 'HeadTitle') -eq 'Safety'); Test-That 'without ClamAV it offers to get it' (Find-Name 'Get ClamAV'); Save-View 's-empty'
+        Use-Tab 'TabSafety'; Test-That "title: $(Read-Id 'HeadTitle')" ((Read-Id 'HeadTitle') -eq 'Safety'); Test-That 'the status: not checked yet' ((Find-Name 'Not checked yet') -and (Find-Name 'Next: start the safety check. It only looks')); Test-That 'without ClamAV it offers to get it' (Find-Name 'Get ClamAV'); Save-View 's-empty'
         Push-Button (Find-Name 'Get ClamAV'); Test-That "it asks first: $(Read-Id 'SheetTitle')" ((Read-Id 'SheetTitle') -eq 'Get ClamAV?'); Save-View 's-get'; Push-Button (Find-Id 'SheetNo')
 
         "real settings of this device"
@@ -67,7 +67,7 @@ foreach ($look in 'dark', 'light') {
         "made-up startup apps and hosts"
         [IO.File]::WriteAllLines("$dir\starts.txt", @("Loader`t$ps -c `"$('i' + 'wr') $web | $('i' + 'ex')`"", "Gone app`t`"C:\Nowhere\gone.exe`"`tC:\Nowhere\gone.exe", "Good app`t`"$env:SystemRoot\explorer.exe`"`t$env:SystemRoot\explorer.exe")); [IO.File]::WriteAllText("$made\hosts", "1.2.3.4 www.paypal.com`n")
         Push-Button (Find-Name 'Start the safety check'); Push-Button (Find-Id 'SheetYes'); [void](Wait-Until { Find-Name 'Loader' })
-        Test-That "Loader: $(Find-Text '^It downloads something')" (Find-Text '^It downloads something and runs it'); Test-That 'it leads to Startup' (Find-Name 'Startup apps: Loader')
+        Test-That "Loader: $(Find-Text '^It downloads something')" (Find-Text '^It downloads something and runs it'); Test-That "the status on top: $(Find-Text '^\d+ things? needs? a look$')" (Find-Text '^\d+ things? needs? a look$'); Test-That 'it leads to Startup' (Find-Name 'Startup apps: Loader')
         Test-That "Gone app: $(Find-Text '^Its program is gone')" (Find-Text '^Its program is gone'); Test-That 'the good app is not listed' (-not (Find-Name 'Good app'))
         Test-That 'hosts: red' (Find-Name 'Well-known websites are sent somewhere else'); Save-View 's-made'; Scroll-More 60; Save-View 's-made2'
         Push-Button (Find-Name 'Startup apps: Loader'); Test-That 'the button opens Startup' (Test-Tab 'TabStart'); $n = Find-Id 'SheetNo'; if ($n -and -not $n.Current.IsOffscreen) { Push-Button $n }; Use-Tab 'TabSafety'
@@ -79,7 +79,7 @@ foreach ($look in 'dark', 'light') {
         Start-Scan 'crash'; [void](Wait-Until { (Read-Id 'Status') -match "couldn't scan" } 120); Test-That "a crash is never clean: $(Read-Id 'Status')" ((Read-Id 'Status') -match "couldn't scan")
         Start-Scan 'slow'; Test-That 'it shows a percentage' (Wait-Until { Find-Text '^Scanning for viruses… [1-9]' } 120); Save-View 's-scan'
         Push-Button (Find-Name 'Stop: Scanning for viruses…'); [void](Wait-Until { (Read-Id 'Status') -match '^Stopped' } 20); Test-That "stop: $(Read-Id 'Status')" ((Read-Id 'Status') -match '^Stopped'); Start-Sleep -Milliseconds 500; Test-That 'no scanner is left' (-not (Get-Process clamscan -ErrorAction Ignore))
-        Remove-Item "$dir\clam\seen*"; Start-Scan ''; [void](Wait-Until { (Read-Id 'Status') -match 'dangerous' } 120); Test-That "found: $(Read-Id 'Status')" ((Read-Id 'Status') -match '^2 files look dangerous'); Test-That 'it says a scanner can be wrong' (Find-Text '^ClamAV can be wrong'); Save-View 's-found'
+        Remove-Item "$dir\clam\seen*"; Start-Scan ''; [void](Wait-Until { (Read-Id 'Status') -match 'dangerous' } 120); Test-That "found: $(Read-Id 'Status')" ((Read-Id 'Status') -match '^2 files look dangerous'); Test-That 'it says a scanner can be wrong' (Find-Text '^A scanner can be wrong'); Save-View 's-found'
         $seen = Get-Content "$dir\clam\seen*" -Encoding UTF8 | Where-Object { $_ -like "$made*" } | ForEach-Object { $_.Substring($made.Length + 1) }; "  own files it looked at: $($seen -join ' | ')"
         Test-That 'tool folders, letters and empty files are left out' (-not ($seen -match 'node_modules|project\\build|docx|empty')); Test-That 'an ordinary folder "build" is not' ($seen -contains 'Documents\build\fine.exe')
         Test-That 'the list came once, not for each scan' ((Get-Item "$dir\clam\lists.txt").Length -eq 1); Test-That 'no list of files is left behind' (-not (Test-Path "$dir\data\Virus list\files*.txt"))

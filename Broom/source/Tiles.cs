@@ -33,13 +33,19 @@ public partial class HomeView
 
         g = Group(box, "Your apps");
         Tile(g, "Remove", "\uE74D", "Remove an app", "Leftovers too", delegate { go("Mine"); });
-        Tile(g, "Makers", "\uEB95", "App companies", "Spot suspicious ones", delegate { go("Mine"); makers(); });
+        Tile(g, "Makers", "\uEB95", "App companies", "Spot suspicious ones", Companies);
         Tile(g, "Updates", "\uE777", "App updates", "Newer versions", delegate { go("Updates"); });
         Tile(g, "Start", "\uE7E8", "Startup apps", "Turn off extras", delegate { go("Start"); });
 
         g = Group(box, "Health and upkeep");
-        Tile(g, "Safety", "\uEA18", "Safety check", "Gaps and odd startup apps", delegate { Safety(false); });
-        Tile(g, "Virus", "\uEBE8", "Virus scan", "With ClamAV", delegate { Safety(true); });
+        Tile(g, "Safety", "\uEA18", "Safety check", "Gaps and odd startup apps", delegate { Safety("check"); });
+        Tile(g, "Weak", "\uE785", "Weak spots", "Old apps and settings", delegate { Safety("weak"); });
+        Tile(g, "Virus", "\uEBE8", "Virus scan", "With ClamAV", delegate { Safety("virus"); });
+        Tile(g, "One", "\uE8E5", "Scan one file", "Before you open it", delegate { Safety("one"); });
+        Tile(g, "Wifi", "\uE701", "Wi-Fi check", "Is it protected?", delegate { Safety("wifi"); });
+        Tile(g, "Extensions", "\uEA86", "Browser extensions", "What they can read", delegate { Safety("extensions"); });
+        Tile(g, "Trackers", "\uE72E", "Tracker help", "Privacy in each browser", delegate { Safety("trackers"); });
+        Tile(g, "Uses", "\uE722", "Camera and microphone", "Who may use them", delegate { Safety("uses"); });
         Tile(g, "Ram", "\uE950", "What's running", "RAM and processor", delegate { go("Health"); });
         Tile(g, "RamWeek", "\uE9D2", "RAM this week", "The biggest apps", RamWeek);
         Tile(g, "Quiet", "\uE708", "Quiet mode", "Cooler, a bit slower", AskQuiet);
@@ -111,9 +117,9 @@ public partial class HomeView
     // The big button on Home says what is running. "" puts its own words back.
     void Running(string line)
     {
-        string words = line != "" ? line : last == null ? "Start health check" : "Check again"; Get<TextBlock>("ScanText").Text = words; AutomationProperties.SetName(again, words);
+        string words = line != "" ? line : last == null ? "Start health check" : "Check again"; Get<TextBlock>("ScanText").Text = words; AutomationProperties.SetName(again, words); BusyLine = line; if (line == "") Percent = 0; Changed();
     }
-    void Problem(string name) { if (last == null) AskScan(name); else Show(name); }
+    public void Problem(string name) { if (last == null) AskScan(name); else Show(name); }
 
     // The tiles that are switches say how they stand.
     public void States()
@@ -131,7 +137,8 @@ public partial class HomeView
         States();
     }
 
-    public Action<bool> Safety = delegate { }; // true for the virus scan
+    public void Companies() { go("Mine"); makers(); }
+    public Action<string> Safety = delegate { }; // "check", "virus", "one", "weak", "wifi", "trackers", "extensions" or "uses"
     public void Line(string key, string text) { lines[key].Text = text; }
 
     void AskQuiet()

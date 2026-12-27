@@ -23,13 +23,13 @@ public partial class HomeView
         { "Storage", "disk drive space full free ssd" }, { "Slow", "slow lag laggy freeze frozen stuck hang memory cpu performance" }, { "Fan", "hot temperature noise noisy cooler overheating" }, { "Battery", "battery charge power drain health sleep energy" },
         { "Junk", "temp cache clean cleanup delete junk trash crash reports" }, { "Use", "what uses disk space chart full" }, { "ToolDownloads", "installer zip old files clean" }, { "ToolDuplicatefiles", "twice double copies copy same" }, { "ToolScreenshots", "pictures images snip" },
         { "ToolSimilarphotos", "duplicate pictures images" }, { "ToolBigfiles", "large huge videos space" }, { "ToolEmptyfolders", "directories tidy" }, { "Browsers", "chrome edge brave cookies passwords history" }, { "Remove", "uninstall delete program software" },
-        { "Makers", "who made company makers publisher virus safe trust signature" }, { "Updates", "upgrade version new latest outdated winget" }, { "Start", "starts with windows boot login autostart" }, { "Safety", "security secure protection firewall hacker malware antivirus defender smartscreen hosts proxy" }, { "Virus", "malware antivirus trojan clamav scanner infected security" }, { "Ram", "ram processor memory cpu task manager close end background" }, { "RamWeek", "memory history log week" },
+        { "Makers", "who made company makers publisher virus safe trust signature" }, { "Updates", "upgrade version new latest outdated winget" }, { "Start", "starts with windows boot login autostart" }, { "Safety", "security secure protection firewall hacker malware antivirus defender smartscreen hosts proxy" }, { "Virus", "malware antivirus trojan clamav scanner infected security" }, { "One", "virus malware download check file defender clamav" }, { "Extensions", "addons plugins chrome edge brave firefox opera adblock permissions privacy" }, { "Weak", "old apps missing updates unsafe settings gaps vulnerable outdated security" }, { "Wifi", "wifi wireless network wpa wep hotspot router password security" }, { "Trackers", "tracking cookies ads privacy chrome edge brave firefox opera vivaldi" }, { "Uses", "webcam mic record listen spy screen capture permissions privacy" }, { "Ram", "ram processor memory cpu task manager close end background" }, { "RamWeek", "memory history log week" },
         { "Quiet", "power mode silent saver fan" }, { "Weekly", "schedule remind automatic clean" } };
 
     void SetUpFind()
     {
         Action<string, string, string, string, string> page = delegate(string symbol, string name, string about, string words, string tab) { places.Add(new Place { Symbol = symbol, Name = name, About = about, Words = words, Go = delegate { go(tab); } }); };
-        page("\uE706", "Light or dark mode", "In Settings", "theme colour color night look appearance", "Settings"); page("\uE8E9", "Bigger text", "In Settings", "font size zoom large small read letters", "Settings"); page("\uE765", "Keyboard shortcuts", "In Settings", "keys hotkeys", "Settings"); page("\uE7AD", "Animations", "In Settings", "motion move smooth", "Settings"); page("\uEA8F", "Notification settings", "In Settings", "daily look alerts messages", "Settings");
+        page("\uE706", "Light or dark mode", "In Settings", "theme colour color night look appearance", "Settings"); page("\uE8E9", "Bigger text", "In Settings", "font size zoom large small read letters", "Settings"); page("\uE765", "Keyboard shortcuts", "In Settings", "keys hotkeys", "Settings"); page("\uE7AD", "Animations", "In Settings", "motion move smooth", "Settings"); page("\uEA8F", "Notification settings", "In Settings", "daily look alerts messages", "Settings"); page("\uE787", "Weekly safety reminder", "On the page Safety", "schedule remind security check", "Safety");
         if (!ThisPc.Desktop) page("\uE95E", "Battery health", "Month by month, on the Health page", "capacity cycles wear", "Health"); page("\uEA8F", "Notices", "What Broom noticed", "notifications news", "Notices"); page("\uE81C", "History", "Apps you removed", "restore undo back registry", "History"); page(ThisPc.Icon, "This Device", "Name, model, processor, RAM", "this pc computer laptop desktop bios rename specs serial number windows version screen graphics", "Pc");
         page("\uE77B", "Account", "Who is signed in", "user name password sign in", "Account"); page("\uE946", "About Broom", "Version and thanks", "markus help", "About");
         var box = Get<TextBox>("HomeSearch");
@@ -59,12 +59,17 @@ public partial class HomeView
         var typed = Get<TextBox>("HomeSearch").Text.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries); var list = Get<StackPanel>("HomeFound"); list.Children.Clear(); bool on = typed.Length > 0;
         Get<StackPanel>("HomeBody").Visibility = on ? Visibility.Collapsed : Visibility.Visible; list.Visibility = on ? Visibility.Visible : Visibility.Collapsed; if (!on) return;
         Get<ScrollViewer>("Home").ScrollToTop();
-        var tools = places.Select(p => new { p, f = Fit(p, typed) }).Where(x => x.f < 3).OrderBy(x => x.f).Take(8).Select(x => x.p).ToList(); // OrderBy keeps the order of the tiles
-        var apps = store().Select(a => new Place { Name = a.Name, About = a.SizeKb > 0 ? Folders.Text(a.SizeKb * 1024) : "Installed", Icon = a.Icon, Go = delegate { Get<TextBox>("Search").Text = a.Name; go("Mine"); } })
-            .Select(p => new { p, f = Fit(p, typed) }).Where(x => x.f < 2).OrderBy(x => x.f).ThenBy(x => x.p.Name, StringComparer.CurrentCultureIgnoreCase).Take(6).Select(x => x.p).ToList();
+        List<Place> tools, apps; Match(typed, out tools, out apps);
         if (tools.Count > 0) { list.Children.Add(Heading("In Broom", 4)); foreach (var p in tools) list.Children.Add(Result(p)); }
         if (apps.Count > 0) { list.Children.Add(Heading("Your apps", tools.Count > 0 ? 16 : 4)); foreach (var p in apps) list.Children.Add(Result(p)); }
         if (list.Children.Count == 0) list.Children.Add(Card(Words("Nothing found", "Try another word, such as slow, battery or clean", false)));
+    }
+
+    void Match(string[] typed, out List<Place> tools, out List<Place> apps)
+    {
+        tools = places.Select(p => new { p, f = Fit(p, typed) }).Where(x => x.f < 3).OrderBy(x => x.f).Take(8).Select(x => x.p).ToList(); // OrderBy keeps the order of the tiles
+        apps = store().Select(a => new Place { Name = a.Name, About = a.SizeKb > 0 ? Folders.Text(a.SizeKb * 1024) : "Installed", Icon = a.Icon, Go = delegate { Get<TextBox>("Search").Text = a.Name; go("Mine"); } })
+            .Select(p => new { p, f = Fit(p, typed) }).Where(x => x.f < 2).OrderBy(x => x.f).ThenBy(x => x.p.Name, StringComparer.CurrentCultureIgnoreCase).Take(6).Select(x => x.p).ToList();
     }
 
     Button Result(Place p)
