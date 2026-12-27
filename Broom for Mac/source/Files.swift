@@ -81,6 +81,12 @@ final class Files {
         try walk(100) { $0.bytes >= atLeast }.sorted { $0.bytes > $1.bytes }.map { make($0, "Biggest first", "In \(Place.short($0.parent)), last changed \(Say.date($0.changed))") }
     }
 
+    // One colour of the bar in Storage, with the same numbers as in "use". Only the biggest: nobody goes through ten thousand rows.
+    func kind(_ colour: Int) throws -> [Choice] {
+        let all = try walk(100) { Self.colour($0.ext) == colour }.sorted { $0.bytes > $1.bytes }; return all.prefix(300).map { make($0, all.count > 300 ? "The 300 biggest" : "Biggest first", "In \(Place.short($0.parent)), last changed \(Say.date($0.changed))") }
+    }
+    static func colour(_ ext: String) -> Int { videos.contains(ext) ? 1 : photos.contains(ext) ? 2 : documents.contains(ext) ? 3 : 4 }
+
     // ---- Downloads
 
     static let installers = "Installers over a week old", zips = "Zip files that are already unpacked", old = "Not changed for 3 months", rest = "Everything else"
@@ -255,6 +261,13 @@ final class Files {
 
     // ---- what fills the storage
 
+    // The bar after these files went to the Trash. A folder can hold every kind, so then only a new look is right: nothing.
+    static func less(_ l: [Slice], _ gone: [Choice]) -> [Slice] {
+        if gone.contains(where: { $0.folder && !$0.empty }) { return [] }; var l = l
+        for c in gone where !c.folder { if let i = l.firstIndex(where: { $0.colour == colour((c.path as NSString).pathExtension.lowercased()) }) { l[i].bytes = max(0, l[i].bytes - c.bytes) } }; return l
+    }
+    // What isn't listed is what is left, also after a cleaning.
+    static func rest(_ l: [Slice], used: Int64) -> [Slice] { let named = l.filter { $0.colour != 5 }.reduce(0) { $0 + $1.bytes }; return l.map { var s = $0; if s.colour == 5 { s.bytes = max(0, used - named) }; return s } }
     func use(appBytes: Int64, usedBytes: Int64) throws -> [Slice] {
         var photos: Int64 = 0, videos: Int64 = 0, docs: Int64 = 0, other: Int64 = 0
         _ = try walk(70) { let e = $0.ext; if Self.photos.contains(e) { photos += $0.bytes } else if Self.videos.contains(e) { videos += $0.bytes } else if Self.documents.contains(e) { docs += $0.bytes } else { other += $0.bytes }; return false }

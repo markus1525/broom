@@ -45,6 +45,20 @@ public class StartupApp
     public string Name; public bool On, Task; public string Path = "", Lock = ""; public ImageSource Icon; public List<string> Switches = new List<string>(), Commands = new List<string>(); public string Company = ""; public Maker Made = new Maker();
     public bool CanSwitch { get { return Lock == "" && !Task && Switches.Count > 0; } }
     public bool ForAll { get { return Switches.Any(s => s.StartsWith("All:")); } }
+    // What an unknown name is for, in a few words, and its group on the page Startup. The same list is in Broom for Mac (Apps.swift).
+    string[] About { get { string n = Name.ToLowerInvariant(); return Known.FirstOrDefault(x => x[1].Split('|').Any(n.Contains)); } }
+    public string Does { get { return About == null ? "" : About[0]; } }
+    public int Bunch { get { return About == null ? Bunches.Length - 1 : int.Parse(About[2]); } }
+    static readonly string[][] Known = {
+        new[] { "Tidies up after Steam, the games shop", "steamclean", "1" }, new[] { "Sends print jobs to office or school printers", "safeq", "4" },
+        new[] { "Looks for updates", "update", "2" }, new[] { "Part of Adobe's apps", "creative cloud|ccxprocess|adobe desktop service|adobegc", "5" },
+        new[] { "Keeps cloud files up to date", "onedrive|dropbox|google drive|googledrive|netdisk", "3" },
+        new[] { "Opens the app so messages and calls come in", "teams|zoom|slack|discord|whatsapp|telegram", "0" }, new[] { "Opens a games shop", "steam|epic games|epicgames", "1" } };
+    public static readonly string[][] Bunches = { // the first two can be off without a loss
+        new[] { "Open chat apps", "Off: messages wait until you open the app" }, new[] { "Open games shops", "Off: they open when you want to play" },
+        new[] { "Look for updates", "Off: these apps may stay old, and that's less safe" }, new[] { "Keep cloud files up to date", "Off: files don't sync until you open the app" },
+        new[] { "Print at school or the office", "Off: that printer may not get your pages" }, new[] { "Belong to Adobe's apps", "Off: some extras of Adobe's apps may be missing" },
+        new[] { "Other helpers", "Broom doesn't know what these are for. Keep on what you need" } };
 }
 
 public static class Probe
@@ -588,27 +602,9 @@ public partial class HealthView
         {
             var apps = store(); var start = await Task.Run(() => { var l = Probe.Startup(apps); AppIcons.Fill(l, apps); return l; }); Starters = start; Changed();
             if (mine != lists) return;
-            startRows.Children.Clear();
-            foreach (int part in new[] { 0, 1, 2 })
-            {
-                bool on = part < 2; var some = start.Where(a => a.On == on && (!on || a.CanSwitch == (part == 0))).ToList(); if (some.Count == 0) continue;
-                startRows.Children.Add(new TextBlock { Text = part == 0 ? "On, " + some.Count + " you can turn off" : part == 1 ? "On, " + some.Count + " that Broom leaves alone" : "Off, " + some.Count, Style = (Style)win.FindResource("CardTitle"), Margin = new Thickness(0, startRows.Children.Count == 0 ? 4 : 22, 0, 4) });
-                foreach (var a in some) startRows.Children.Add(StartRow(a));
-            }
+            ClassicStart(start);
         }
         catch (Exception e) { if (mine == lists) { startRows.Children.Clear(); startRows.Children.Add(Soft("Broom couldn't read the list. Choose Refresh to try again.")); } say("Windows said: " + e.Message); }
-    }
-
-    UIElement StartRow(StartupApp a)
-    {
-        UIElement right = null;
-        if (a.CanSwitch)
-        {
-            var b = new Button { Content = a.On ? "Turn off" : "Turn on", Style = (Style)win.FindResource("Small"), MinWidth = 92 }; AutomationProperties.SetName(b, b.Content + " " + a.Name + " at startup");
-            b.Click += delegate { AskSwitch(a); }; right = b;
-        }
-        string who = a.Made.Level == Trust.NotChecked && a.Company == "" ? "" : a.Made.Text(a.Company), why = a.CanSwitch ? "" : a.Lock != "" ? a.Lock : "Change it in the app itself";
-        return new Border { Style = (Style)win.FindResource("Card"), Margin = new Thickness(0, 0, 0, 8), Padding = new Thickness(14, 5, 14, 5), Child = Row(a.Icon, a.Name, "", right, string.Join("  ·  ", new[] { who, why }.Where(x => x != "").ToArray()), a.Made.Level == Trust.Closer) };
     }
 
     public void AskSwitch(StartupApp a)

@@ -40,7 +40,6 @@ public static class Notes
     }
 }
 
-// Dark and light mode. Broom.xaml names every colour, and light mode swaps the brush behind each name.
 // A message with a button that belongs to it, such as Undo. It stays until the next message or another page.
 public static class Offer { public static Action<string, string, Action> Make = delegate { }; }
 
@@ -71,6 +70,7 @@ public static class Whole
     }
 }
 
+// Dark and light mode. Broom.xaml names every colour, and light mode swaps the brush behind each name.
 public static class Colours
 {
     static readonly Dictionary<string, string> light = new Dictionary<string, string> {
@@ -188,7 +188,7 @@ public static class Folders
     {
         if (bytes >= 1073741824) return (bytes / 1073741824.0).ToString("0.0") + " GB";
         if (bytes >= 1048576) return (bytes / 1048576.0).ToString("0") + " MB";
-        return Math.Max(1, bytes / 1024) + " KB";
+        return bytes <= 0 ? "0 KB" : Math.Max(1, bytes / 1024) + " KB";
     }
 
     // Adds up file sizes. It never opens a file. "complete" is false when Windows didn't let it see everything.

@@ -22,7 +22,13 @@ foreach ($look in 'dark', 'light') {
 
         "a box, and an app"
         Enter-Room 'Storage'; Push-Thing 'HouseBoxBigfiles'; Test-That "it asks first: $(Read-Id 'SheetTitle')" (Read-Id 'SheetTitle'); Save-Whole '6-ask'; Push-Button (Find-Id 'SheetYes'); Start-Sleep -Seconds 5; Save-Whole '6-box'
-        Enter-Room 'Apps'; $app = $root.FindAll($TS::Descendants, [Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.AutomationId -like 'HouseApp*' } | Select-Object -First 1; Test-That 'apps on the shelves' $app; if ($app) { Push-Button $app; Start-Sleep -Milliseconds 700; Save-Whole '6-app' }
+        Enter-Room 'Apps'; $app = $null; for ($k = 0; $k -lt 20 -and -not $app; $k++) { Start-Sleep -Milliseconds 300; $app = $root.FindAll($TS::Descendants, [Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.AutomationId -like 'HouseApp*' } | Select-Object -First 1 }; Test-That 'apps on the shelves' $app; if ($app) { Push-Button $app; Start-Sleep -Milliseconds 700; Save-Whole '6-app' }
+
+        "one search, a click, and the cat asleep"
+        Enter-Room 'Apps'; $count = { @($root.FindAll($TS::Descendants, [Windows.Automation.Condition]::TrueCondition) | Where-Object { $_.Current.AutomationId -like 'HouseApp*' }).Count }; $before = & $count
+        $find = (Find-Id 'HouseSearch').GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern); $find.SetValue('zzzz'); Start-Sleep -Milliseconds 800; Test-That "the search in the bar looks through the shelves: $before apps, then $(& $count)" ($before -gt 0 -and (& $count) -eq 0 -and -not (Find-Id 'Search')); Save-Whole 'c-nothing-found'; $find.SetValue(''); Start-Sleep -Milliseconds 800; Test-That 'and all are back' ((& $count) -eq $before)
+        $b = (Find-Id 'HouseSettings').Current.BoundingRectangle; [void][T]::SetForegroundWindow($hw); [void][T]::SetCursorPos([int]($b.X + $b.Width / 2), [int]($b.Y + $b.Height / 2)); Start-Sleep -Milliseconds 200; [T]::mouse_event(2, 0, 0, 0, [IntPtr]::Zero); [T]::mouse_event(4, 0, 0, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 700; [void][T]::SetCursorPos(0, 0); [T]::mouse_event(1, 1, 1, 0, [IntPtr]::Zero); Start-Sleep -Milliseconds 700; Test-That 'a click opens Settings' (Find-Id 'StyleHouse'); Save-Whole 'c-after-a-click'; Push-Thing 'HouseBack'
+        foreach ($room in 'Safety', 'Startup') { Enter-Room $room; Start-Sleep -Seconds 12; Save-Whole "c-asleep-$room" }
 
         "a small window"
         $t = $root.GetCurrentPattern([Windows.Automation.TransformPattern]::Pattern); $old = $root.Current.BoundingRectangle; $t.Resize(860, 600); Start-Sleep -Seconds 1; Save-Whole '7-small-apps'; Enter-Room 'Storage'; Save-Whole '7-small-storage'; Push-Thing 'HouseBack'; Save-Whole '7-small-home'; $t.Resize($old.Width, $old.Height); Start-Sleep -Milliseconds 700
@@ -35,6 +41,15 @@ foreach ($look in 'dark', 'light') {
         Enter-Room 'Storage'; Push-Thing 'HouseBack'; Push-Thing 'HouseRoomStorage'; if (-not (Find-Id 'HouseRoomStorage')) { Push-Thing 'HouseBack' }
         $clean = $root.FindAll($TS::Descendants, (New-Object Windows.Automation.PropertyCondition ($A::ControlTypeProperty, [Windows.Automation.ControlType]::Button))) | Where-Object { $_.Current.Name -match '^Clean \d' } | Select-Object -First 1; Test-That "a button to clean: $($clean.Current.Name)" $clean
         if ($clean) { Push-Button $clean; Test-That "it asks first: $(Read-Id 'SheetTitle')" (Read-Id 'SheetTitle'); Push-Button (Find-Id 'SheetYes'); foreach ($i in 1..6) { Save-Whole "b-cleaning$i"; Start-Sleep -Milliseconds 250 }; Test-That 'it says how much is free again' (Wait-Until { (Read-Id 'Status') -match 'free|clean' } 40); "      $(Read-Id 'Status')"; Save-Whole 'b-cleaned'; Test-That 'the new file stays' (Test-Path "$dir\test-files\Temp\new file.txt") }
+
+        "the same file in two boxes"
+        [void](Wait-Until { -not (Find-Name 'Stop') } 40) # after a cleaning Broom looks again, and a room opens only after that
+        Enter-Room 'Storage'; foreach ($box in 'Duplicatefiles', 'Downloads') { Push-Thing "HouseBox$box"; if (Find-Id 'SheetYes') { Push-Button (Find-Id 'SheetYes') }; [void](Wait-Until { (Find-Id 'PickMove') } 20); if ($box -ne 'Downloads') { Push-Button (Find-Id 'PageBack') } }
+        $tick = $root.FindAll($TS::Descendants, (New-Object Windows.Automation.PropertyCondition ($A::ControlTypeProperty, [Windows.Automation.ControlType]::CheckBox))) | Where-Object { $_.Current.Name -like 'holiday plan.pdf*' } | Select-Object -First 1; Test-That "a file to move: $($tick.Current.Name)" $tick
+        if ($tick) {
+            $tick.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle(); Start-Sleep -Milliseconds 400; Push-Button (Find-Id 'PickMove'); Test-That "one file is 'it': $(Read-Id 'SheetText')" ((Read-Id 'SheetText') -match 'restore it until'); Push-Button (Find-Id 'SheetYes')
+            Test-That "moved: $(if (Wait-Until { (Read-Id 'Status') -match 'moved' } 30) { Read-Id 'Status' })" (-not (Test-Path "$dir\test-files\Downloads\holiday plan.pdf")); Save-Whole 'd-moved'; Push-Button (Find-Id 'PageBack'); $e = Find-Id 'HouseBoxDuplicatefiles'; Test-That "its copy isn't a copy any more: $($e.Current.Name) / $($e.Current.HelpText)" ("$($e.Current.Name) $($e.Current.HelpText)" -match 'Empty|Nothing found')
+        }
 
         "back to Classic, without a restart"
         Push-Thing 'HouseSettings'; (Find-Id 'StyleClassic').GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep -Seconds 1; Test-That 'Classic, with its menu' (Find-Id 'TabHome'); Test-That 'no house left' (-not (Find-Id 'HouseBack')); Save-Whole 'a-classic-settings'

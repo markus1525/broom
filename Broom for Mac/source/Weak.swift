@@ -47,7 +47,7 @@ enum Weak {
 
     static func look(_ t: Tell) throws -> (list: [Sure], newer: [Newer]?) {
         try t(3); var l = Safe.protection().filter { ($0.level ?? 0) > 0 }.map { s -> Sure in var s = s; s.part = settings; return s }; if l.isEmpty { l.append(Sure(part: settings, title: "No unsafe setting found", note: "In macOS' own protection", level: 0)) }
-        try t(20); l.append(system()); try t(30); let newer = Updates.look(); l.append(apps(newer)); try t(85); l += aged(); try t(100); return (l, newer)
+        try t(20); l.append(system()); try t(30); let newer = try Updates.look(t); l.append(apps(newer)); try t(85); l += aged(); try t(100); return (l, newer)
     }
 }
 

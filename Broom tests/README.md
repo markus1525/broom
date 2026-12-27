@@ -47,7 +47,11 @@ The `Broom` folder has to sit next to this one, because `prepare.ps1` builds the
 - The **Recycle Bin row is the real one**, also in a test copy. Never tick it in a test
 - Don't make fake uninstallers. Bitdefender blocked a test build while such tests were running
 - If two test windows are open, put them side by side. A covered window gives a black picture
-- `clicks.ps1` looks for the text "Broom 2.4". Change it for a new version
+- `clicks.ps1` looks for the text "Broom 2.5". Change it for a new version
+
+## State on 27 Dec 2026, version 2.5
+
+Ran on GitHub's Windows Server 2022 and 2025, on a temporary branch of the public repo. Not on a real PC. In the last run every check passed on both, 1,604 in all. `both-looks.ps1` ran from drive C, because the bar in Storage only counts files on the Windows drive. `house.ps1` turns animations on there, so its pictures show the cat resting, asleep, looking and cleaning. It also checks that the search in the bar looks through the shelves of Apps, and takes a picture after a real mouse click on Settings: no border may stay.
 
 ## State on 27 Dec 2026, version 2.4
 

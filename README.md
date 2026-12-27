@@ -107,6 +107,7 @@ One button looks at speed, heat, storage, battery, startup apps and temporary fi
 
 ### Cleaning
 
+- One bar shows what fills the storage. Click a kind of file to look through it
 - Clears temporary files, crash reports and browser caches
 - Shows the exact files before anything goes
 - Finds duplicates, similar photos, old screenshots, files over 100 MB, 1 GB or 10 GB, and empty folders
@@ -126,7 +127,7 @@ One button looks at speed, heat, storage, battery, startup apps and temporary fi
 Broom only looks when you ask. It doesn't watch in the background and doesn't replace your antivirus.
 
 - **One status on top:** says how things look, and the one thing to do next
-- **Safety check:** looks for gaps in Windows' protection, odd startup apps and changed internet settings
+- **Safety check:** looks for gaps in Windows' protection, odd startup apps, changed internet settings, weak spots, the Wi-Fi, browser extensions, camera and microphone in one go
 - **Virus scan:** looks at programs, installers, zip files and documents with ClamAV, a free scanner. Broom asks before it gets it, about 220 MB, plus a virus list of about 110 MB
 - **Scan one file:** drop a download on Broom before you open it
 - **Weak spots:** old apps, missing updates and unsafe settings
@@ -140,7 +141,7 @@ Broom only looks when you ask. It doesn't watch in the background and doesn't re
 
 ### Startup and speed
 
-- Turns startup apps on or off, with an Undo button
+- Turns startup apps on or off, with an Undo button. Apps that do the same thing are one group with one switch
 - Lists every running app, the biggest first
 - Shows the biggest apps over the last 7 days, if you turn that on
 - Has a Quiet mode that uses less power
@@ -224,7 +225,8 @@ If you choose No, that step isn't done and Broom tells you. Later, Broom opens w
 
 ## Safe to use
 
-- Nothing is ticked for you. You choose what goes
+- Your own files are never ticked for you. You choose what goes
+- After a scan, old files of apps and Windows that are safe to clean are ticked already. Nothing goes before you say yes, and the Recycle Bin is never ticked
 - Your own files only go to the Recycle Bin, and one of each set of copies always stays
 - Temporary files, caches and crash reports are deleted right away. Press **See files** first if you're not sure
 - It never deletes browser passwords, history or cookies
@@ -240,9 +242,9 @@ It should work on any brand, and on self-built PCs. This is what was really trie
 | | |
 |---|---|
 | Worked on a real device | Version 2.3 on a desktop with Windows 10: its new safety checks. Version 2.0 on a desktop with Windows 10: the first start, a No and a Yes when Windows asks for permission, closing a program that runs as administrator, the safety check, the list of running apps, and the main pages. Version 1.9 there: updating Broom itself, and turning a startup app off and on. An older version, 1.7, on an HP laptop with Windows 11 |
-| Tested automatically | Version 2.4 with both styles, every page on Windows Server 2022 and 2025, the server versions of Windows 10 and 11. Also a real virus scan with ClamAV there |
+| Tested automatically | Version 2.5 with both styles, every page on Windows Server 2022 and 2025, the server versions of Windows 10 and 11. Also a real virus scan with ClamAV there |
 | Only expected to work | Devices from Dell, Lenovo, Acer, MSI, Samsung and others, AMD and Intel graphics, tablets, and PCs with an ARM processor. Broom knows the names of their tools, but nobody has tried it there yet |
-| Not tried on a real device | Version 2.4 with the style House on a real PC. Any version since 2.0 on a laptop or on Windows 11. The virus scan. Really removing, cleaning or updating apps, renaming the device, and the message that an older Broom is still open |
+| Not tried on a real device | Version 2.4 and 2.5 on a real PC. Any version since 2.0 on a laptop or on Windows 11. The virus scan. Really removing, cleaning or updating apps, renaming the device, and the message that an older Broom is still open |
 
 If you try it on one of those, please [tell me how it went](https://github.com/markus1525/broom/issues).
 
@@ -261,8 +263,8 @@ Broom for Windows is written in C# and WPF on .NET Framework 4.8. It builds with
 
 | Folder or file | What it is |
 |---|---|
-| `Broom` | Version 2.4 for Windows: the app, its fonts and the source code |
-| `Broom for Mac` | Version 1.6 for the Mac: the source code. The app itself is in the releases |
+| `Broom` | Version 2.5 for Windows: the app, its fonts and the source code |
+| `Broom for Mac` | Version 1.7 for the Mac: the source code. The app itself is in the releases |
 | `Broom tests` | Test scripts. Read their `README.md` first |
 | `Pictures` | The logo and how Broom looks |
 | `docs` | The full guide |

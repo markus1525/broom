@@ -29,7 +29,7 @@ using Microsoft.Win32;
 [assembly: AssemblyProduct("Broom")]
 [assembly: AssemblyCompany("Markus")]
 [assembly: AssemblyCopyright("Developed by Markus with love")]
-[assembly: AssemblyVersion("2.4.0.0")]
+[assembly: AssemblyVersion("2.5.0.0")]
 
 public class AppItem : INotifyPropertyChanged
 {
@@ -563,7 +563,7 @@ public partial class Broom
         win.Activated += delegate { if (Get<ScrollViewer>("More").IsVisible && sheet.Visibility != Visibility.Visible) pages.Renamed(); }; // back from Windows' settings
         useTimer.Tick += delegate { Use(); if (tabHome.IsChecked == true && win.WindowState != WindowState.Minimized) home.Now(); };
         win.Loaded += delegate { useTimer.Start(); };
-        Get<Button>("OpenBin").Click += delegate { string e = Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "shell:RecycleBinFolder"); if (e != "") status.Text = e; };
+        Get<Button>("OpenBin").Click += delegate { string e = Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "shell:RecycleBinFolder"); if (e != "") Say(e); };
         Action<string, string, string, Action> ask = delegate(string head, string body, string yesText, Action go) {
             Action hide = delegate { sheet.Visibility = Visibility.Collapsed; main.IsEnabled = true; Here.Focus(); };
             Open(head, body, yesText, "Cancel", delegate { hide(); go(); }, hide); yes.Style = (Style)win.FindResource("Primary");
@@ -575,7 +575,7 @@ public partial class Broom
             delegate(string t) { Get<RadioButton>("Tab" + t).IsChecked = true; }, Look);
         tabHome.Click += delegate { home.Front(); }; home.TellDone = Tell; win.Closed += delegate { Notices.Hide(); };
         Get<Button>("Refresh").Click += delegate { Reload(); };
-        Get<Button>("OpenBackups").Click += delegate { string e = Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "\"" + RegistryLeft.BackupFolder + "\""); if (e != "") status.Text = e; };
+        Get<Button>("OpenBackups").Click += delegate { string e = Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "\"" + RegistryLeft.BackupFolder + "\""); if (e != "") Say(e); };
         list.AddHandler(Button.ClickEvent, new RoutedEventHandler(delegate(object o, RoutedEventArgs e) {
             var b = e.OriginalSource as Button; var a = b == null ? null : b.Tag as AppItem;
             if (a == null) return;
@@ -848,7 +848,7 @@ public partial class Broom
 
     void AskMakers()
     {
-        if (checking) { status.Text = "Broom is still checking the companies."; return; }
+        if (checking) { Say("Broom is still checking the companies."); return; }
         Open("Check who made your apps?", "Broom checks the digital signature of each app, which proves who made it:\n\n•  Confirmed: the company is proven\n•  Unknown: no proof. Common for small free apps\n•  Suspicious: something doesn't add up\n\nIt only looks, and nothing leaves the device. It isn't a virus scan. Your antivirus does that.", "Check them", "Cancel",
             delegate { sheet.Visibility = Visibility.Collapsed; main.IsEnabled = true; tabMine.Focus(); Guard(CheckMakers); }, delegate { sheet.Visibility = Visibility.Collapsed; main.IsEnabled = true; tabMine.Focus(); });
         yes.Style = (Style)win.FindResource("Primary");
@@ -892,7 +892,7 @@ public partial class Broom
     {
         string file = a.Made.File; Action hide = delegate { sheet.Visibility = Visibility.Collapsed; main.IsEnabled = true; search.Focus(); };
         Open("Who made " + a.Name + "?", Makers.Explain(a), file == "" ? "" : "Show its file", "Close", delegate {
-            hide(); string e = Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "/select,\"" + file + "\""); if (e != "") status.Text = e; }, hide);
+            hide(); string e = Start(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), "/select,\"" + file + "\""); if (e != "") Say(e); }, hide);
         yes.Style = (Style)win.FindResource(typeof(Button));
         if (file != "") left.Children.Add(new TextBlock { Text = "Checked file: " + file, Style = (Style)win.FindResource("Note") });
     }

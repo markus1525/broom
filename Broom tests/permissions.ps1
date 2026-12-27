@@ -8,7 +8,7 @@ $me = "$env:USERDOMAIN\$env:USERNAME"
 foreach ($look in 'dark', 'light') {
     $dir = "$PSScriptRoot\$look"; "--- $look"; $shut = "$dir\test-files\Documents\closed one"; New-Item -ItemType Directory -Force $shut | Out-Null; icacls $shut /deny "${me}:(RD)" | Out-Null; Remove-Item "$dir\permission.txt" -ErrorAction Ignore
     try {
-        Open-Copy; Start-Sleep -Milliseconds 3500; Use-Tab 'TabStart'; Start-Sleep -Milliseconds 2500
+        Open-Copy; Start-Sleep -Milliseconds 3500; Use-Tab 'TabStart'; Start-Sleep -Milliseconds 2500; Push-Button (Find-Name 'Open: Other helpers')
         Push-Button (Find-Name 'Turn off Broom test for everyone at startup'); Test-That 'the notice says Windows will ask' ((Read-Id 'SheetText') -match 'Windows asks for your permission'); Save-View 'ask-everyone'
         Push-Button (Find-Id 'SheetYes'); Start-Sleep -Milliseconds 1800; Test-That "no: $(Read-Id 'Status')" ((Read-Id 'Status') -match 'Permission was not given'); Test-That 'no: still on' ([bool](Find-Name 'Turn off Broom test for everyone at startup')); Save-View 'ask-no'
         [IO.File]::WriteAllText("$dir\permission.txt", ''); Push-Button (Find-Name 'Turn off Broom test for everyone at startup'); Push-Button (Find-Id 'SheetYes'); Start-Sleep -Milliseconds 1800; Test-That "yes: $(Read-Id 'Status')" ([bool](Find-Name 'Turn on Broom test for everyone at startup'))

@@ -471,6 +471,7 @@
           <Grid>
             <Grid.ColumnDefinitions><ColumnDefinition Width="1.15*"/><ColumnDefinition x:Name="HealthRight"/></Grid.ColumnDefinitions><Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <StackPanel>
+              <StackPanel x:Name="HealthOdd"/>
               <Border Style="{DynamicResource Card}"><StackPanel>
                 <DockPanel><TextBlock x:Name="RamText" DockPanel.Dock="Right" Text="Checking…" FontWeight="SemiBold" VerticalAlignment="Center"/><TextBlock Text="RAM" Style="{DynamicResource CardTitle}"/></DockPanel>
                 <ProgressBar x:Name="RamBar" AutomationProperties.Name="RAM in use"/>

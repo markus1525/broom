@@ -333,6 +333,11 @@ public partial class PagesView
         Row("\uE72E", "Broom sends nothing about you", "No ads, no tracking, no passwords read", null);
         Row("\uE74D", "Your own files go to the Recycle Bin", "Temporary files are deleted right away", null);
         Head("New in this version");
+        Row("\uEB05", "Storage in one bar", "See what fills this device, and click a kind of file to look through it", null);
+        Row("\uE768", "Startup in groups", "Apps that do the same thing have one switch, and Broom says what happens if you turn it off", null);
+        Row("\uEA18", "Safety in cards", "What needs a look comes first, and one check looks at everything", null);
+        Row("\uE76E", "The cat in House is alive", "It rests, sleeps, looks around, cleans and is happy, in every room", null);
+        Row("\uE8FD", "House is easier to read", "One bright button, one search, and it names what needs a look", null);
         Row("\uE790", "Two styles", "Classic, or House with rooms and a cat that cleans. Choose in Settings", null);
         Row("\uEA18", "Safety overview", "One clear status on top of Safety, and what to do next", null);
         Row("\uE785", "Weak spots", "Old apps, missing updates and unsafe settings", null);

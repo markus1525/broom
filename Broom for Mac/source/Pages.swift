@@ -80,10 +80,10 @@ struct Welcome: View {
 // The two switches only the user can turn on. Shown after the first yes, at a start when one is off, before a step that needs one, and from Settings.
 struct Permissions: View {
     @EnvironmentObject var m: Model
-    private func row(_ sign: String, _ name: String, _ note: String, _ ok: Bool?, _ open: @escaping () -> Void) -> some View {
+    private func row(_ sign: String, _ name: String, _ note: String, _ ok: Bool?, main: Bool, _ open: @escaping () -> Void) -> some View {
         Row(sign: sign, title: name, note: ok == true ? note : note + ". Turn on Broom in the list") {
             if ok == true { Label("Allowed", systemImage: "checkmark").foregroundColor(C.level(0)).font(C.font(12)) }
-            else if !m.asking { Button("Open Settings", action: open).buttonStyle(Soft()).accessibilityLabel("Open Settings for \(name)") }
+            else if !m.asking { Button("Open Settings", action: open).buttonStyle(Soft(main: main)).accessibilityLabel("Open Settings for \(name)") }
         }
     }
     var body: some View {
@@ -91,8 +91,8 @@ struct Permissions: View {
             Text(m.missing ? "Broom needs a switch in macOS" : "Two switches in macOS").font(C.font(20)).accessibilityAddTraits(.isHeader)
             Text("Only you can turn these on. macOS may close Broom and open it again.").foregroundColor(C.body).fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 8) {
-                row("internaldrive", "Full Disk Access", "To look in your folders", m.full, m.openDisk)
-                row("square.grid.2x2", "App Management", "To remove and update apps", m.manage, m.openManage)
+                row("internaldrive", "Full Disk Access", "To look in your folders", m.full, main: true, m.openDisk)
+                row("square.grid.2x2", "App Management", "To remove and update apps", m.manage, main: m.full == true, m.openManage)
             }
             Text("Full Disk Access also opens Mail, Messages and more. Broom doesn't read those. If you leave it off, macOS asks about each folder when Broom needs it.\n\nNot in the list? Add Broom with +. Already on? After a new version macOS may still know the old one: remove Broom with −, then add it with +.").font(C.font(12)).foregroundColor(C.soft).fixedSize(horizontal: false, vertical: true)
             HStack { Spacer(); Button(m.missing ? "Not now" : "Continue") { m.allowDone() }.buttonStyle(Soft(main: !m.missing)).keyboardShortcut(.defaultAction).disabled(m.asking) }
@@ -103,7 +103,7 @@ struct Permissions: View {
 struct Side: View {
     @EnvironmentObject var m: Model
     private func item(_ p: Page, _ sign: String, _ name: String) -> some View {
-        let on = m.page.tab == p
+        let on = m.tab == p
         return Button { if p == .storage { m.openStorage() } else { m.go(p) } } label: {
             VStack(spacing: 5) { Sign(name: sign, size: 21).frame(height: 21 * C.k); Text(name).font(C.font(12)).lineLimit(1).minimumScaleFactor(0.8) }.foregroundColor(on ? C.cream : C.soft).frame(width: 78, height: 50 * C.k)
                 .background(RoundedRectangle(cornerRadius: 10).fill(on ? C.panel : .clear)).overlay(alignment: .leading) { if on { Capsule().fill(C.bar).frame(width: 3, height: 24).offset(x: -5) } }.contentShape(Rectangle())
@@ -123,16 +123,16 @@ struct PageView: View {
         VStack(spacing: 0) {
             Group {
                 switch m.page {
-                case .home: Home(); case .check: Check(); case .problem(let p): Problem(part: p); case .storage: Storage(); case .files(let n): JunkFiles(name: n); case .list: ListPage(); case .use: UsePage(); case .apps: AppsPage(); case .updates: UpdatesPage()
+                case .home: Home(); case .check: Check(); case .problem(let p): Problem(part: p); case .storage: Storage(); case .files(let n): JunkFiles(name: n); case .list: ListPage(); case .use: Storage(); case .apps: AppsPage(); case .updates: UpdatesPage()
                 case .startup: StartupPage(); case .health: Health(); case .history: HistoryPage(); case .mac: MacPage(); case .account: AccountPage(); case .settings: SettingsPage(); case .about: About(); case .browsers: Browsers(); case .safety: Safety(); case .notices: NoticesPage()
                 }
             }.id(m.page).transition(.opacity).frame(maxHeight: .infinity, alignment: .top)
             if m.busy != "" && m.page != .check {
-                HStack(spacing: 14) { VStack(alignment: .leading, spacing: 6) { Text(m.percent < 1 ? "\(m.busy)…" : "\(m.busy)… \(Int(m.percent))%").font(C.font(12)).foregroundColor(C.soft); Progress(percent: m.percent) }; Button("Stop") { m.stop() }.buttonStyle(Soft()) }.padding(.horizontal, 24).padding(.vertical, 10).background(C.side.opacity(0.5))
+                HStack(spacing: 14) { VStack(alignment: .leading, spacing: 6) { Text(m.percent < 1 ? "\(m.busy)…" : "\(m.busy)… \(Int(m.percent))%").font(C.font(12)).foregroundColor(C.soft); Progress(percent: m.percent) }; Button("Stop") { m.stop() }.buttonStyle(Soft()).disabled(!m.stops) }.padding(.horizontal, 24).padding(.vertical, 10).background(C.side.opacity(0.5))
             } else if m.hint && m.said == "" && m.page == .home { // once, for who had Broom before
                 HStack(spacing: 14) { Text("Broom has a second style now: House, with rooms and a cat that cleans.").foregroundColor(C.body).frame(maxWidth: .infinity, alignment: .leading); Button("Try it") { m.choose(house: true) }.buttonStyle(Soft()); Button("Not now") { m.hint = false }.buttonStyle(Soft()) }.padding(.horizontal, 24).padding(.vertical, 10).background(C.side.opacity(0.5))
             } else if m.said != "" {
-                HStack(spacing: 14) { Text(m.said).font(C.font(14)).foregroundColor(C.body).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true); if let u = m.undo { Button("Undo") { m.turn(u, u.on, undoing: true) }.buttonStyle(Soft()) } }.padding(.horizontal, 24).padding(.vertical, 10).background(C.side.opacity(0.5))
+                HStack(spacing: 14) { Text(m.said).font(C.font(14)).foregroundColor(C.body).frame(maxWidth: .infinity, alignment: .leading).fixedSize(horizontal: false, vertical: true); if let u = m.undo { Button("Undo", action: u).buttonStyle(Soft()) } }.padding(.horizontal, 24).padding(.vertical, 10).background(C.side.opacity(0.5))
             }
         }
     }
@@ -222,56 +222,70 @@ struct Problem: View { @EnvironmentObject var m: Model; let part: Part; var body
 struct SureButtons: View {
     @EnvironmentObject var m: Model; let s: Sure
     @ViewBuilder var body: some View {
-        if s.pane != "" { Button("Open") { m.settings(s.pane) }.buttonStyle(Soft()).accessibilityLabel("Open the setting: \(s.level == nil ? s.part : s.title)") }
-        if s.from != "" { Button(s.note.hasPrefix("Broom copies") ? "Copy and open" : "Open") { m.openBrowser(s.from, privacy: s.part == Trackers.part) }.buttonStyle(Soft()).accessibilityLabel("Open \(s.part)") }
-        if s.file != "" { Button("Show") { m.show(s.file) }.buttonStyle(Soft()).accessibilityLabel("Show in Finder: \(s.title)") }
-        if s.page != "" { let a = s.page == "apps"; Button(a ? "Apps" : "App updates") { if a { m.appFind = s.title }; m.go(a ? .apps : .updates) }.buttonStyle(Soft()).accessibilityLabel("\(a ? "Find on the page Apps" : "App updates"): \(s.title)") }
+        if s.pane != "" { Button("Open") { m.settings(s.pane) }.little().accessibilityLabel("Open the setting: \(s.level == nil ? s.part : s.title)") }
+        if s.from != "" { Button(s.note.hasPrefix("Broom copies") ? "Copy and open" : "Open") { m.openBrowser(s.from, privacy: s.part == Trackers.part) }.little().accessibilityLabel("Open \(s.part)") }
+        if s.file != "" { Button("Show") { m.show(s.file) }.little().accessibilityLabel("Show in Finder: \(s.title)") }
+        if s.page != "" { let a = s.page == "apps"; Button(a ? "Apps" : "App updates") { if a { m.appFind = s.title }; m.go(a ? .apps : .updates) }.little().accessibilityLabel("\(a ? "Find on the page Apps" : "App updates"): \(s.title)") }
     }
 }
 
+extension View { @ViewBuilder func little() -> some View { if C.house { buttonStyle(Chip()) } else { buttonStyle(Soft()) } } }
+
 struct Safety: View {
     @EnvironmentObject var m: Model
-    @State private var most = 20
-    // The newest result comes first.
+    @State private var most = 20; @State private var cards = 4; @State private var fine = false
+    private var results: [(key: String, list: [Sure]?)] { [("check", m.safe), ("weak", m.weak), ("wifi", m.wifi), ("extensions", m.added), ("uses", m.cameras)] }
+    // Everything that needs no look, the newest result first.
     private var parts: [(name: String, rows: [Sure])] {
-        [("check", m.safe), ("weak", m.weak), ("wifi", m.wifi), ("extensions", m.added), ("trackers", m.trackers), ("uses", m.cameras)].sorted { a, _ in a.0 == m.newest }.flatMap { k, l -> [(name: String, rows: [Sure])] in
-            let l = l ?? [], names = k == "check" ? [Safe.guarding, Safe.starting, Safe.net] : l.reduce(into: [String]()) { if !$0.contains($1.part) { $0.append($1.part) } }
-            return names.map { n in (n, l.filter { $0.part == n }) }.filter { !$0.rows.isEmpty }
+        results.sorted { a, _ in a.key == m.newest }.flatMap { _, l -> [(name: String, rows: [Sure])] in
+            let l = (l ?? []).filter { ($0.level ?? 0) == 0 }; return l.reduce(into: [String]()) { if !$0.contains($1.part) { $0.append($1.part) } }.map { n in (n, l.filter { $0.part == n }) }
         }
     }
     private func part(_ p: String, _ l: [Sure]) -> some View {
-        Group { Head(p).id(p == parts.first?.name ? "newest" : p); ForEach(l.prefix(most)) { s in Row(app: s.app, sign: s.sign, title: s.title, note: s.note, level: s.level) {
-            SureButtons(s: s)
-        } }; if l.count > most { Button("Show more (\(l.count - most) left)") { most *= 3 }.buttonStyle(Soft()).accessibilityLabel("Show more: \(p)") } }
+        Group { Head(p); ForEach(l.prefix(most)) { s in Row(app: s.app, sign: s.sign, title: s.title, note: s.note, level: s.level) { SureButtons(s: s) } }; if l.count > most { Button("Show more (\(l.count - most) left)") { most *= 3 }.buttonStyle(Soft()).accessibilityLabel("Show more: \(p)") } }
     }
     private var status: some View {
         let s = m.overview
-        return Card(hero: true, pad: 20) { HStack(spacing: 18) {
-            ZStack { Circle().stroke(s.level.map(C.edge) ?? C.bar, lineWidth: 3); Sign(name: s.level.map(C.sign) ?? "checkmark.shield", size: 28).foregroundColor(s.level.map(C.level) ?? C.accent) }.frame(width: 64, height: 64)
-            Words(title: s.title, note: s.note, size: 20)
-            if s.next != .none { Button(s.next == .check || s.next == .wifi ? "Check" : s.next != .scan ? "Look" : m.scanner ? "Scan" : "Get it") {
-                m.next(s.next)
-            }.buttonStyle(Soft()).disabled(m.busy != "").accessibilityLabel(s.note) }
-        } }
+        return HStack(spacing: 20) {
+            ZStack { Circle().stroke(s.level.map(C.edge) ?? C.bar, lineWidth: 4); Sign(name: s.level.map(C.sign) ?? "checkmark.shield", size: 34).foregroundColor(s.level.map(C.level) ?? C.accent) }.frame(width: 76, height: 76)
+            Words(title: s.title, note: s.note, size: 26)
+            if s.next != .none { Button(s.next == .check || s.next == .wifi ? "Check" : s.next != .scan ? "Look" : m.scanner ? "Scan" : "Get it") { m.next(s.next) }.buttonStyle(Soft(main: true)).disabled(m.busy != "").accessibilityLabel(s.note) }
+        }.padding(.vertical, 10)
+    }
+    // What has a button for it. An extension is changed in its browser, and that has a line of its own.
+    private func helps(_ s: Sure) -> Sure? { !(s.pane + s.from + s.file + s.page).isEmpty ? s : m.added?.first { $0.part == s.part && $0.from != "" } }
+    private func card(_ s: Sure) -> some View {
+        let l = s.level ?? 1
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) { if s.app != "" { Pic(app: s.app, size: 28) } else { Sign(name: C.sign(l), size: 24).foregroundColor(C.level(l)) }; Text(s.part).font(C.font(12)).foregroundColor(C.soft) }
+            Words(title: s.title, size: 17); if s.note != "" { Text(s.note).foregroundColor(C.body).fixedSize(horizontal: false, vertical: true) }; if let b = helps(s) { Spacer(minLength: 4); HStack { SureButtons(s: b) } } else { Spacer(minLength: 0) }
+        }.padding(18).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading).background(RoundedRectangle(cornerRadius: 12).fill(C.tint(l))).overlay(RoundedRectangle(cornerRadius: 12).stroke(C.edge(l), lineWidth: 1))
     }
     var body: some View {
-        Paper(title: "Safety", note: "Broom looks when you ask. macOS itself keeps watch all the time") {
+        let fresh = Set((m.newest == "check" ? [] : results.first { $0.key == m.newest }?.list ?? []).filter { ($0.level ?? 0) > 0 }.map(\.title)), odd = m.odds.filter { fresh.contains($0.title) } + m.odds.filter { !fresh.contains($0.title) }, good = results.filter { r in r.list.map { !$0.contains { ($0.level ?? 0) > 0 } } ?? false }.count, names = ["check": "Protection", "weak": "Weak spots", "wifi": "Wi-Fi", "extensions": "Extensions", "uses": "Camera and microphone"], show = fine || !["", "check", "trackers"].contains(m.newest) && fresh.isEmpty
+        Paper(title: "Safety", note: "Broom looks when you ask. macOS itself keeps watch all the time", right: { if m.overview.next != .check { Button(m.safe == nil ? "Check" : "Check again") { m.askSafety() }.buttonStyle(Soft()).disabled(m.busy != "").accessibilityLabel("Start the safety check") } }) {
             status
-            Row(sign: "checkmark.shield", title: "Safety check", note: m.safe == nil ? "Gaps in the protection, odd helpers and changed settings" : m.safe!.contains { ($0.level ?? 0) > 0 } ? "Some things need a look. See below" : "Nothing to worry about") { Button(m.safe == nil ? "Check" : "Check again") { m.askSafety() }.buttonStyle(Soft()).disabled(m.busy != "").accessibilityLabel("Start the safety check") }
-            Row(sign: "lock.open", title: "Weak spots", note: "Old apps, missing updates and unsafe settings") { Button(m.weak == nil ? "Look" : "Look again") { m.askWeak() }.buttonStyle(Soft()).disabled(m.busy != "").accessibilityLabel("Look for weak spots") }
-            Row(sign: "ladybug", title: "Virus scan", note: !m.scanner ? "Needs ClamAV, a free virus scanner" : m.scanned == "" ? "Not done yet" : m.scanned) { Button(!m.scanner ? "Get it" : "Scan") { m.scanner ? m.askVirus() : m.getScanner() }.buttonStyle(Soft()).disabled(m.busy != "").accessibilityLabel(m.scanner ? "Scan for viruses" : "Get ClamAV") }
-            Row(sign: "doc.viewfinder", title: "Scan one file", note: "Before you open a download. Drop it anywhere on this window, or choose it") { Button("Choose a file") { m.chooseOne() }.buttonStyle(Soft()).disabled(m.busy != "").accessibilityLabel("Choose a file to scan") }
             if let s = m.one { Row(sign: s.sign, title: s.title, note: s.note, level: s.level) { if s.file != "" { Button("Show") { m.show(s.file) }.buttonStyle(Soft()).accessibilityLabel("Show in Finder: \(s.title)") } } }
-            Row(sign: "wifi", title: "Wi-Fi check", note: "Warns you if the network is badly protected") { Button(m.wifi == nil ? "Check" : "Check again") { m.askWifi() }.buttonStyle(Soft()).disabled(m.busy != "").accessibilityLabel("Check the Wi-Fi") }
-            Row(sign: "puzzlepiece.extension", title: "Browser extensions", note: "What each one can read and change") { Button(m.added == nil ? "Look" : "Look again") { m.askExtensions() }.buttonStyle(Soft()).disabled(m.busy != "").accessibilityLabel("Look at browser extensions") }
-            Row(sign: "hand.raised", title: "Tracker help", note: "Opens the right privacy setting in each browser") { Button("Show") { m.showTrackers() }.buttonStyle(Soft()).disabled(m.busy != "").accessibilityLabel("Show the privacy setting of each browser") }
-            Row(sign: "video", title: "Camera, microphone and screen", note: "Which apps may use them") { Button(m.cameras == nil ? "Look" : "Look again") { m.askUses() }.buttonStyle(Soft()).disabled(m.busy != "").accessibilityLabel("Look at camera, microphone and screen") }
-            Row(sign: "checkmark.seal", title: "App companies", note: "Finds apps that were changed, or that Apple took back") { Button("Check") { m.go(.apps); m.askSeals() }.buttonStyle(Soft()).disabled(m.busy != "" || m.apps.isEmpty).accessibilityLabel("Check the companies of your apps") }
-            Flip(sign: "calendar", title: "Weekly safety reminder", note: "Offers the safety check when you open Broom", on: Weekly.safety.on) { m.setWeekly(.safety, $0) }
             if let l = m.bad, !l.isEmpty { Head("What the scan found"); ForEach(l) { c in Row(title: c.name, note: "\(c.note), in \(Place.short((c.path as NSString).deletingLastPathComponent))" + (Files.allowed(c.path) ? "" : ". You can remove it under Apps"), level: 2) {
                 Button("Show") { m.show(c.path) }.buttonStyle(Soft()).accessibilityLabel("Show \(c.name) in Finder"); if Files.allowed(c.path) { Button("Move to Trash") { m.askBad(c) }.buttonStyle(Soft()).disabled(m.busy != "").accessibilityLabel("Move \(c.name) to the Trash") }
             } } }
-            ForEach(parts, id: \.name) { part($0.name, $0.rows) }
+            if !odd.isEmpty { Many(330) { ForEach(odd.prefix(cards)) { card($0) } }.padding(.top, 4).id(fresh.isEmpty ? "cards" : "newest"); if odd.count > cards { Button("Show \(odd.count - cards) more") { cards = 999 }.buttonStyle(Soft()) } }
+            if !parts.isEmpty {
+                HStack(spacing: 12) { Sign(name: "checkmark", size: 18).foregroundColor(C.level(0)); Text(good == 0 ? "Also looked at" : good == 1 ? "1 part looks fine" : "\(good) parts look fine").fixedSize(); Text(results.filter { r in r.list.map { !$0.contains { ($0.level ?? 0) > 0 } } ?? false }.compactMap { names[$0.key] }.joined(separator: ", ")).foregroundColor(C.soft).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+                    Button(show ? "Hide" : "Show") { fine = !show; if m.newest != "trackers" { m.newest = "check" } }.buttonStyle(Soft()).accessibilityLabel(show ? "Hide what looks fine" : "Show what looks fine") }.padding(.vertical, 8).padding(.horizontal, 4).id(m.newest == "trackers" || !fresh.isEmpty ? "fine" : "newest")
+                if show { ForEach(parts, id: \.name) { part($0.name, $0.rows) } }
+            }
+            if let l = m.trackers, !l.isEmpty { part(Trackers.part, l).id("trackers"); Color.clear.frame(height: 0).id(m.newest == "trackers" ? "newest" : "end") }
+            Head("When you need it")
+            Many(200) {
+                Tile(sign: "doc.viewfinder", title: "Scan one file", note: "Before you open it. You can also drop it here") { m.chooseOne() }
+                Tile(sign: "ladybug", title: m.scanner ? "Virus scan" : "Get ClamAV", note: !m.scanner ? "A free virus scanner" : m.scanned == "" ? "Not done yet" : m.scanned) { m.scanner ? m.askVirus() : m.getScanner() }
+                Tile(sign: "wifi", title: "Wi-Fi check", note: "For a network you don't know") { m.askWifi() }
+                Tile(sign: "puzzlepiece.extension", title: "Browser extensions", note: "What each one can read") { m.askExtensions() }
+                Tile(sign: "hand.raised", title: "Tracker help", note: "Privacy in each browser") { m.showTrackers() }
+                Tile(sign: "checkmark.seal", title: "App companies", note: "Spot apps that were changed") { m.go(.apps); m.askSeals() }
+            }
+            HStack { Remind(on: Weekly.safety.on) { m.setWeekly(.safety, $0) }; Spacer() }.padding(.top, 10)
         }
     }
 }
@@ -306,28 +320,71 @@ struct Browsers: View {
 struct Storage: View {
     @EnvironmentObject var m: Model
     var body: some View {
-        let d = Probe.disk(), p = Int(100 * d.free / max(1, d.total)), ticked = m.ticked
-        Paper(title: "Storage", note: "How full it is, and what can go") {
-            Row(title: m.diskLevel == 0 ? "There is enough free space (\(p)%)" : m.diskLevel == 1 ? "It's getting full (\(p)% free)" : "It's nearly full (\(p)% free)", note: "\(Say.size(d.free)) of \(Say.size(d.total)) is free. Below 15%, a Mac can get slow and updates may fail", level: m.diskLevel)
-            HStack(spacing: 10) { Words(title: "Left behind by apps and macOS", note: m.junk == nil ? "Not scanned yet" : "Scanned at \(m.junkTime)"); if m.junk?.isEmpty == false { Button("Tick the safe ones") { m.tickSafe() }.buttonStyle(Soft()) }; Button(m.junk == nil ? "Scan" : "Scan again") { m.askScan() }.buttonStyle(Soft()) }.padding(.top, 12).disabled(m.busy != "")
-            if let l = m.junk {
-                if l.isEmpty { Row(sign: "checkmark", title: "Nothing to clean", note: "It's tidy already") }
-                ForEach(l) { j in let shut = j.blocked, on = ticked.contains(j.id)
-                    Card { HStack(spacing: 14) {
-                        Button { if shut { m.say("Close \(j.name.replacingOccurrences(of: " cache", with: "")) first."); return }; if on { m.ticked.remove(j.id) } else { m.ticked.insert(j.id) } } label: { HStack(spacing: 14) { Tick(on: on).opacity(shut ? 0.4 : 1); Pic(app: NSWorkspace.shared.urlForApplication(withBundleIdentifier: j.icon)?.path ?? "", sign: j.symbol); Words(title: "\(j.name), \(Say.size(j.bytes))", note: shut ? "Close it first to clean this" : j.note) }.contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityValue(on ? "ticked" : "not ticked")
-                        Button("See files") { m.go(.files(j.name)) }.buttonStyle(Soft()).accessibilityLabel("See files: \(j.name)")
-                    } } }
-                if !l.isEmpty { Button("Clean ticked") { m.askClean() }.buttonStyle(Soft(main: true)).disabled(m.ticked.isEmpty || m.busy != "").padding(.top, 8) }
-            }
-            Flip(sign: "calendar", title: "Weekly reminder", note: "Offers to clean when you open Broom", on: Weekly.cleaning.on) { m.setWeekly(.cleaning, $0) }
-            Row(sign: "trash", title: "Trash", note: "Look inside and empty it in Finder. That can't be undone") { Button("Open") { Bin.open() }.buttonStyle(Soft()).accessibilityLabel("Open the Trash") }
-            Head("Your own files")
-            tool("chart.pie", "Storage use", "All in one picture") { m.askUse() }
-            ForEach(Tool.allCases) { t in tool(t.sign, t.name, t.short) { m.askTool(t) } }
-            tool("gearshape", "Storage in System Settings", "What macOS itself suggests", "Open") { m.settings("com.apple.settings.Storage") }
+        let d = Probe.disk(), known = !m.slices.isEmpty, sum = (m.junk ?? []).reduce(0) { $0 + (m.ticked.contains($1.id) ? $1.bytes : 0) }
+        Paper(title: "Storage", note: "\(Say.size(d.free)) of \(Say.size(d.total)) is free" + [". That's enough", ". It's getting full, and below 5% a Mac gets slow", ". It's nearly full, so the Mac can get slow and updates may fail"][m.diskLevel], right: { Button(known ? "Look again" : "Show what fills it") { m.askUse() }.buttonStyle(Soft()).disabled(m.busy != "") }) {
+            let l = known ? Files.rest(m.slices, used: d.total - d.free) : [Slice(name: "Used", note: "", colour: 5, bytes: d.total - d.free)]
+            GeometryReader { g in HStack(spacing: 2) { ForEach(l.filter { $0.bytes > 0 }) { s in Rectangle().fill(C.use(s.colour)).frame(width: max(3, (g.size.width - 12) * Double(s.bytes) / Double(max(1, d.total)))).help("\(s.name), \(Say.size(s.bytes))") }; Rectangle().fill(C.track).help("Free, \(Say.size(d.free))") } }.frame(height: 54).clipShape(RoundedRectangle(cornerRadius: 10)).padding(.top, 6).accessibilityHidden(true)
+            if known { Many(270) { ForEach(l) { kind($0) } }.padding(.horizontal, -10) }
+            if m.closed > 0 && known { Text("macOS kept \(Say.count(m.closed, "folder", "folders")) closed, so they count as “macOS and the rest”.").font(C.font(12)).foregroundColor(C.soft) }
+            Head("Old files that can go"); old(sum)
+            Head("Look through your own files")
+            Many(200) { ForEach(Tool.allCases) { t in Tile(sign: t.sign, title: t.name, note: t.short) { m.askTool(t) } } }
+            HStack(spacing: 10) {
+                Remind(on: Weekly.cleaning.on) { m.setWeekly(.cleaning, $0) }; Spacer()
+                Button("System Settings") { m.settings("com.apple.settings.Storage") }.buttonStyle(Soft()).help("What macOS itself suggests").accessibilityLabel("Storage in System Settings"); Button("Open the Trash") { Bin.open() }.buttonStyle(Soft())
+            }.padding(.top, 10)
         }
     }
-    private func tool(_ sign: String, _ name: String, _ note: String, _ word: String = "Look", _ act: @escaping () -> Void) -> some View { Row(sign: sign, title: name, note: note) { Button(word) { act() }.buttonStyle(Soft()).disabled(m.busy != "").accessibilityLabel("\(word): \(name)") } }
+    // One colour of the bar. The user's own files open as a list, apps on their page. What belongs to macOS has no list.
+    private func kind(_ s: Slice) -> some View {
+        Button { if s.colour == 0 { m.go(.apps) } else if s.colour < 5 { m.run(Tool.kinds[s.colour - 1]) } } label: {
+            HStack(spacing: 10) { Circle().fill(C.use(s.colour)).frame(width: 12, height: 12); Text(s.name).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 4); Text(Say.size(s.bytes)).foregroundColor(C.soft).fixedSize(); Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundColor(C.soft).opacity(s.colour == 5 ? 0 : 1) }.padding(.horizontal, 10).padding(.vertical, 7).contentShape(Rectangle())
+        }.buttonStyle(Line()).disabled(s.colour == 5 || m.busy != "").help(s.note).accessibilityLabel("\(s.name), \(Say.size(s.bytes))")
+    }
+    @ViewBuilder private func old(_ sum: Int64) -> some View {
+        let l = m.junk ?? []
+        Card(hero: true, pad: 18) { VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                Words(title: m.junk == nil ? "Not scanned yet" : l.isEmpty ? "Nothing to clean" : sum == 0 ? "Nothing ticked" : Say.size(sum), note: m.junk == nil ? "Broom looks for what apps and macOS left behind. It only looks" : l.isEmpty ? "It's tidy already. Scanned at \(m.junkTime)" : "Left behind by apps and macOS. None of your own files. Scanned at \(m.junkTime)", size: l.isEmpty ? 20 : 30)
+                Button(m.junk == nil ? "Scan" : "Scan again") { m.askScan() }.buttonStyle(Soft(main: m.junk == nil)).disabled(m.busy != "")
+                if !l.isEmpty { Button("Clean") { m.askClean() }.buttonStyle(Soft(main: true)).disabled(m.ticked.isEmpty || m.busy != "").accessibilityLabel("Clean ticked") }
+            }
+            if !l.isEmpty { Many(230) { ForEach(l) { j in let shut = j.blocked, on = m.ticked.contains(j.id)
+                HStack(spacing: 6) {
+                    Button { if shut { m.say("Close \(j.name.replacingOccurrences(of: " cache", with: "")) first."); return }; if on { m.ticked.remove(j.id) } else { m.ticked.insert(j.id) } } label: { HStack(spacing: 9) { Tick(on: on).opacity(shut ? 0.4 : 1); Text(j.name).lineLimit(1).minimumScaleFactor(0.8); Text(shut ? "Close it first" : Say.size(j.bytes)).foregroundColor(C.soft).fixedSize() }.contentShape(Rectangle()) }.buttonStyle(.plain).help(shut ? "It's open now. Close it first to clean this" : j.note).accessibilityLabel("\(j.name), \(Say.size(j.bytes))").accessibilityValue(on ? "ticked" : "not ticked")
+                    Button { m.go(.files(j.name)) } label: { Image(systemName: "chevron.right").font(.system(size: 11, weight: .bold)).foregroundColor(C.soft).frame(width: 26, height: 26).contentShape(Rectangle()) }.buttonStyle(Line()).help("See the files").accessibilityLabel("See files: \(j.name)"); Spacer(minLength: 0)
+                } } } }
+        } }
+    }
+}
+
+// Things next to each other, as many as fit in the window. All of them are made at once: the lazy grids can keep old ones on macOS 26, see Paper.
+struct Many: Layout {
+    let least: CGFloat, gap: CGFloat = 10; init(_ least: CGFloat) { self.least = least * C.k }
+    private func rows(_ width: CGFloat, _ s: Subviews) -> (across: Int, wide: CGFloat, tall: [CGFloat]) {
+        let across = max(1, min(3, Int((width + gap) / (least + gap)))), wide = max(0, (width - gap * CGFloat(across - 1)) / CGFloat(across))
+        return (across, wide, stride(from: 0, to: s.count, by: across).map { i in s[i..<min(s.count, i + across)].map { $0.sizeThatFits(ProposedViewSize(width: wide, height: nil)).height }.max() ?? 0 })
+    }
+    func sizeThatFits(proposal p: ProposedViewSize, subviews s: Subviews, cache: inout ()) -> CGSize { let w = p.width.flatMap { $0.isFinite ? $0 : nil } ?? 600, r = rows(w, s); return CGSize(width: w, height: r.tall.reduce(0, +) + gap * CGFloat(max(0, r.tall.count - 1))) }
+    func placeSubviews(in b: CGRect, proposal p: ProposedViewSize, subviews s: Subviews, cache: inout ()) {
+        let r = rows(b.width, s); var y = b.minY
+        for (row, tall) in r.tall.enumerated() { for i in 0..<r.across where row * r.across + i < s.count { s[row * r.across + i].place(at: CGPoint(x: b.minX + CGFloat(i) * (r.wide + gap), y: y), proposal: ProposedViewSize(width: r.wide, height: tall)) }; y += tall + gap }
+    }
+}
+
+struct Line: ButtonStyle { // a line without a card that can be pressed
+    @State private var over = false
+    func makeBody(configuration c: Configuration) -> some View { c.label.background(RoundedRectangle(cornerRadius: 8).fill(over ? C.panelHi : .clear)).opacity(c.isPressed ? 0.7 : 1).onHover { over = $0 } }
+}
+
+struct Tile: View { // a tool: its sign, its name and a few words
+    @EnvironmentObject var m: Model; let sign: String, title: String, note: String, act: () -> Void
+    var body: some View { Button(action: act) { HStack(spacing: 12) { Sign(name: sign, size: 22).foregroundColor(C.accent).frame(width: 28); Words(title: title, note: note) }.padding(14).frame(maxHeight: .infinity) }.buttonStyle(Tap()).disabled(m.busy != "").accessibilityLabel(title) }
+}
+
+struct Remind: View { // the weekly reminder, at the end of a page
+    let on: Bool, act: (Bool) -> Void
+    var body: some View { HStack(spacing: 10) { Sign(name: "calendar", size: 18).foregroundColor(C.soft); Text("Remind me once a week"); Toggle("", isOn: Binding(get: { on }, set: act)).toggleStyle(Switch()).labelsHidden().accessibilityLabel("Weekly reminder") }.help("Offers it when you open Broom") }
 }
 
 struct JunkFiles: View {
@@ -352,7 +409,7 @@ struct Thumb: View { // a small picture, made when the row comes into view
 struct ListPage: View {
     @EnvironmentObject var m: Model; @State private var rows = 200
     private var note: String {
-        let l = m.shown; if m.busy != "" { return "" }; var t = l.isEmpty ? "Nothing found" : "\(Say.count(l.count, "item", "items")), \(Say.size(l.reduce(0) { $0 + $1.bytes })). What you tick goes to the Trash"
+        let l = m.shown; if m.busy != "" { return "" }; var t = l.isEmpty ? "Nothing found" : (m.tool == .empty ? Say.count(l.count, "folder", "folders") : "\(Say.count(l.count, "item", "items")), \(Say.size(l.reduce(0) { $0 + $1.bytes }))") + ". What you tick goes to the Trash"
         if m.closed > 0 { t += ". macOS kept \(Say.count(m.closed, "folder", "folders")) closed" }; return t
     }
     var body: some View {
@@ -383,20 +440,6 @@ struct ChoiceRow: View {
             Button { m.pick(c) } label: { HStack(spacing: 14) { Tick(on: on); if thumb { Thumb(path: c.path) } else { Pic(app: c.path, size: 30) }; Words(title: c.name, note: c.note); Text(c.empty ? "" : c.sized ? Say.size(c.bytes) : "Size unknown").font(C.font(12)).foregroundColor(C.soft) }.contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityValue(on ? "ticked" : "not ticked")
             Button("Show") { m.show(c.path) }.buttonStyle(Soft()).accessibilityLabel("Show \(c.name) in Finder")
         } }
-    }
-}
-
-struct UsePage: View {
-    @EnvironmentObject var m: Model
-    var body: some View {
-        let d = Probe.disk(), all = Double(max(1, d.total))
-        Paper(title: "Storage use", note: "\(Say.size(d.total - d.free)) of \(Say.size(d.total)) is in use" + (m.closed > 0 ? ". macOS kept \(Say.count(m.closed, "folder", "folders")) closed" : ""), back: true) {
-            if !m.slices.isEmpty {
-                GeometryReader { g in HStack(spacing: 2) { ForEach(m.slices.filter { $0.bytes > 0 }) { s in Rectangle().fill(C.use(s.colour)).frame(width: max(3, g.size.width * Double(s.bytes) / all)) }; Rectangle().fill(C.track) } }.frame(height: 28).clipShape(RoundedRectangle(cornerRadius: 8)).padding(.vertical, 8).accessibilityHidden(true)
-                ForEach(m.slices) { s in Card { HStack(spacing: 14) { Circle().fill(C.use(s.colour)).frame(width: 14, height: 14); Words(title: s.name, note: s.note); Text(Say.size(s.bytes)) } }.accessibilityElement(children: .combine) }
-                Card { HStack(spacing: 14) { Circle().fill(C.track).overlay(Circle().stroke(C.line)).frame(width: 14, height: 14); Words(title: "Free"); Text(Say.size(d.free)) } }.accessibilityElement(children: .combine)
-            }
-        }
     }
 }
 
@@ -445,18 +488,39 @@ struct UpdatesPage: View {
 // ---- Startup, Health, History
 
 struct StartupPage: View {
-    @EnvironmentObject var m: Model
-    private func rows(_ name: String, _ l: [Starter]) -> some View {
-        Group { if !l.isEmpty { Head(name); ForEach(l) { s in Row(app: s.icon, sign: "gearshape", title: s.name, note: s.lock != "" ? "Broom leaves this alone: \(s.lock)" : [s.company, s.name == s.label ? "" : s.label].filter { $0 != "" }.joined(separator: "  ·  ")) {
-            if s.lock == "" { Toggle("", isOn: Binding(get: { s.on }, set: { m.turn(s, $0) })).toggleStyle(Switch()).accessibilityLabel(s.name) } } } } }
+    @EnvironmentObject var m: Model; @State private var open = Set<Int>(); @State private var locked = false
+    // Everything that does the same thing, with one switch. Opened, each one has its own.
+    private func bunch(_ i: Int, _ l: [Starter]) -> some View {
+        let on = l.filter(\.on), all = open.contains(i), b = Starter.bunches[i]
+        return Card { VStack(spacing: 14) {
+            HStack(spacing: 14) {
+                Button { withAnimation(C.ease(0.18)) { if all { open.remove(i) } else { open.insert(i) } } } label: { HStack(spacing: 14) {
+                    HStack(spacing: -8) { ForEach(l.prefix(3)) { s in Pic(app: s.icon, sign: "gearshape", size: 34) } }.frame(width: 90, alignment: .leading)
+                    VStack(alignment: .leading, spacing: 2) { Text(b.name).font(C.font(16)); Text(b.note).font(C.font(12)).foregroundColor(C.soft).fixedSize(horizontal: false, vertical: true); if !all { Text(l.map(\.name).joined(separator: ", ")).font(C.font(12)).foregroundColor(C.body).lineLimit(1) } }.frame(maxWidth: .infinity, alignment: .leading)
+                    Text(l.count == 1 ? (on.isEmpty ? "Off" : "On") : "\(on.count) of \(l.count) on").font(C.font(12)).foregroundColor(C.soft); Image(systemName: all ? "chevron.up" : "chevron.down").font(.system(size: 13, weight: .bold)).foregroundColor(C.soft)
+                }.contentShape(Rectangle()) }.buttonStyle(.plain).accessibilityLabel("\(b.name): \(l.map(\.name).joined(separator: ", "))").accessibilityValue(all ? "open" : "closed")
+                Toggle("", isOn: Binding(get: { !on.isEmpty }, set: { v in if l.count == 1 { m.turn(l[0], v) } else { m.turnAll(l.filter { $0.on != v }, v) } })).toggleStyle(Switch()).accessibilityLabel("\(b.name), all")
+            }
+            if all { VStack(spacing: 9) { ForEach(l) { s in HStack(spacing: 12) { Pic(app: s.icon, sign: "gearshape", size: 24); Text(s.name); Text([s.company == s.name ? "" : s.company, s.name == s.label ? "" : s.label].filter { $0 != "" }.joined(separator: "  ·  ")).font(C.font(12)).foregroundColor(C.soft).lineLimit(1).truncationMode(.middle); Spacer(); Toggle("", isOn: Binding(get: { s.on }, set: { m.turn(s, $0) })).toggleStyle(Switch()).accessibilityLabel(s.name) } } }.padding(.leading, 104) }
+        } }
+    }
+    @ViewBuilder private func part(_ name: String, _ which: ClosedRange<Int>, _ l: [Starter]) -> some View {
+        let some = which.map { i in (i, l.filter { $0.bunch == i }) }.filter { !$0.1.isEmpty }
+        if !some.isEmpty { Head(name); ForEach(some, id: \.0) { bunch($0.0, $0.1) } }
     }
     var body: some View {
-        let l = m.starters ?? []
+        let l = m.starters ?? [], free = l.filter { $0.lock == "" }, shut = l.filter { $0.lock != "" }, on = l.filter(\.on).count, easy = free.filter { $0.on && $0.bunch < 2 }, last = Starter.bunches.count - 1
         Paper(title: "Startup", note: "What starts by itself when you log in") {
-            Row(sign: "person.crop.circle", title: "Apps that open at login", note: "macOS keeps this list itself, under General, Login Items") { Button("Open") { m.settings("com.apple.LoginItems-Settings.extension") }.buttonStyle(Soft()).accessibilityLabel("Open Login Items") }
-            rows("Helpers you can turn off", l.filter { $0.on && $0.lock == "" }); rows("Turned off", l.filter { !$0.on && $0.lock == "" }); rows("Better left alone", l.filter { $0.lock != "" })
-            if m.starters != nil && l.isEmpty { Row(sign: "checkmark", title: "No helpers", note: "Nothing else starts by itself") }
-            Text("Turning a helper off doesn't remove its app. Some helpers look for updates, so that app may not update by itself any more.").font(C.font(12)).foregroundColor(C.soft).padding(.top, 8)
+            if m.starters != nil { Card(hero: true, pad: 20) { HStack(spacing: 18) {
+                Text("\(on)").font(C.font(44)); Words(title: on == 1 ? "helper starts with this Mac" : "helpers start with this Mac", note: easy.isEmpty ? (free.contains(where: \.on) ? "Turn off what you don't need right after login. The apps themselves stay" : "Nothing here needs your attention") : easy.count == 1 ? "\(easy[0].name) can be off. You can open it yourself when you need it" : "\(easy.count) of them can be off. You can open those yourself when you need them", size: 20)
+                if !easy.isEmpty { Button(easy.count == 1 ? "Turn it off" : "Turn off those \(easy.count)") { if easy.count == 1 { m.turn(easy[0], false) } else { m.turnAll(easy, false) } }.buttonStyle(Soft(main: true)) }
+            } } }
+            part("Can be off", 0...1, free); part("Better keep on, if you use them", 2...(last - 1), free); part("You decide", last...last, free)
+            HStack(spacing: 10) {
+                if !shut.isEmpty { Sign(name: "lock", size: 16); Text("\(shut.count) more \(shut.count == 1 ? "is" : "are") better left alone"); Button(locked ? "Hide" : "Show") { locked.toggle() }.buttonStyle(Soft()).accessibilityLabel(locked ? "Hide what is better left alone" : "Show what is better left alone") }
+                Spacer(); Button("Apps that open at login") { m.settings("com.apple.LoginItems-Settings.extension") }.buttonStyle(Soft()).help("macOS keeps this list itself, under General, Login Items").accessibilityLabel("Open Login Items")
+            }.foregroundColor(C.soft).padding(.top, 8)
+            if locked { ForEach(shut) { s in Row(app: s.icon, sign: "gearshape", title: s.name, note: "Broom leaves this alone: \(s.lock)") } }
         }
     }
 }
@@ -545,7 +609,7 @@ struct SettingsPage: View {
     private func link(_ sign: String, _ title: String, _ note: String, _ act: @escaping () -> Void) -> some View { Row(sign: sign, title: title, note: note) { Button("Open") { act() }.buttonStyle(Soft()).accessibilityLabel("Open: \(title)") } }
     var body: some View {
         Paper(title: "Settings") {
-            Head("Appearance"); Row(sign: "paintbrush", title: "Style", note: "Classic has cards and a menu. House has rooms, and a cat that cleans") { Button("Classic") {}.buttonStyle(Soft(chosen: true)).accessibilityAddTraits(.isSelected); Button("House") { m.choose(house: true) }.buttonStyle(Soft()) }
+            Head("Appearance"); StylePick(house: false) { if $0 { m.choose(house: true) } }.frame(maxWidth: 640).padding(.top, 4).padding(.bottom, 8)
             flip("light", false, "sun.max", "Light mode", ""); flip("animations", true, "wand.and.rays", "Animations", NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? "Off in macOS, so Broom keeps still too" : ""); flip("bigger", false, "textformat.size", "Bigger text", "Buttons grow too")
             Head("Notifications")
             Flip(sign: "checkmark", title: "When a long task is done", note: "If another window is in front", on: Prefs.on("tell", true)) { m.setTell($0) }
@@ -570,6 +634,9 @@ struct About: View {
             Card { HStack(spacing: 8) { Text("Developed by Markus with love").font(C.font(16)); Image(systemName: "heart.fill").foregroundColor(C.accent) } }
             Head("What you can count on")
             Row(sign: "text.bubble", title: "Broom always asks first"); Row(sign: "lock", title: "Broom sends nothing about you", note: "No ads, no tracking, no passwords read"); Row(sign: "trash", title: "Your own files go to the Trash", note: "Temporary files and caches are deleted right away")
+            Head("New in this version")
+            Row(sign: "chart.bar", title: "Storage in one bar", note: "See what fills this Mac, and click a kind of file to look through it"); Row(sign: "power", title: "Startup in groups", note: "Helpers that do the same thing have one switch, and Broom says what happens if you turn it off"); Row(sign: "checkmark.shield", title: "Safety in cards", note: "What needs a look comes first, and one check looks at everything")
+            Row(sign: "pawprint", title: "The cat in House is alive", note: "It rests, sleeps, looks around, cleans and is happy, in every room"); Row(sign: "house", title: "House is easier to read", note: "One bright button, one search, and it names what needs a look")
             Head("Thanks"); Row(sign: "textformat", title: "Quicksand", note: "The letters, by Andrew Paglinawan. SIL Open Font License 1.1"); Row(sign: "textformat", title: "Caprasimo", note: "The titles in the style House, by the Caprasimo Project Authors. SIL Open Font License 1.1")
         }
     }

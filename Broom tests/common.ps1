@@ -25,5 +25,7 @@ function Find-Name([string]$n) { $root.FindFirst($TS::Descendants, (New-Object W
 function Read-Id([string]$n) { $e = Find-Id $n; if ($e) { $e.Current.Name } else { '(not shown)' } }
 function Use-Tab([string]$id) { (Find-Id $id).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Select(); Start-Sleep -Milliseconds 350 }
 function Test-Tab([string]$id) { (Find-Id $id).GetCurrentPattern([Windows.Automation.SelectionItemPattern]::Pattern).Current.IsSelected }
-function Push-Button($e) { $e.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 350 }
+function Push-Button($e) { $x = $null; if ($e.TryGetCurrentPattern([Windows.Automation.InvokePattern]::Pattern, [ref]$x)) { $x.Invoke() } else { $e.GetCurrentPattern([Windows.Automation.TogglePattern]::Pattern).Toggle() }; Start-Sleep -Milliseconds 350 } # a button, or a switch
+# On the page Safety: every card, and what looks fine too.
+function Show-All { foreach ($n in 'Show all that needs a look', 'Show what looks fine') { $e = Find-Name $n; if ($e) { Push-Button $e } } }
 function Save-View([string]$n) { $i = New-Object Drawing.Bitmap $w, $h; $g = [Drawing.Graphics]::FromImage($i); $dc = $g.GetHdc(); [void][T]::PrintWindow($hw, $dc, 2); $g.ReleaseHdc($dc); $g.Dispose(); $o = New-Object Drawing.Bitmap $i, ([int]($w * 0.6)), ([int]($h * 0.6)); $o.Save("$dir\$n.png"); $i.Dispose(); $o.Dispose() }

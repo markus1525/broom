@@ -1,5 +1,5 @@
 // The "choose files" pages of Home: Downloads, copies, screenshots, similar photos, big files and empty folders, and the storage picture.
-// Every page starts with a notice. Nothing is ticked beforehand, and what the user ticks goes to the Recycle Bin.
+// Every page starts with a notice, but for a colour of the bar that was just added up. Nothing is ticked beforehand, and what the user ticks goes to the Recycle Bin.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -83,12 +83,6 @@ public partial class HomeView
 
     TextBlock Heading(string text, double top) { return new TextBlock { Text = text, Style = (Style)win.FindResource("CardTitle"), Margin = new Thickness(0, top, 12, 8), TextWrapping = TextWrapping.Wrap }; }
 
-    void ToolRows()
-    {
-        rows.Children.Add(Heading("Your own files", 24));
-        rows.Children.Add(Row(new Finding { Symbol = "\uEB05", Title = "Storage use", Note = "All in one picture", Button = "Look", Whole = true, Go = AskUse }));
-        foreach (var t in Tools()) { var x = t; rows.Children.Add(Row(new Finding { Symbol = x.Symbol, Title = x.Title, Note = x.Short, Button = "Look", Whole = true, Go = delegate { AskTool(x); } })); }
-    }
     // Runs a look away from the window's own thread. Back turns into Stop meanwhile. Null when it was stopped or didn't work.
     async Task<T> Looking<T>(string heading, Func<Action<double>, T> work) where T : class
     {
@@ -109,7 +103,7 @@ public partial class HomeView
     {
         if (busy) return;
         tool = t; step = 0; more = 1; var got = await Looking(t.Page, c => Personal.Mark(t.Go(c), Personal.OwnFolders()));
-        if (got != null) { found = got; boxes[t.Title] = got; ShowFound(); }
+        if (got != null) { found = got; if (t.Symbol != "") boxes[t.Title] = got; /* a colour of the bar is no box of House */ ShowFound(); }
     }
 
     static string Count(int n, string one, string many) { return n + " " + (n == 1 ? one : many); }
@@ -230,7 +224,15 @@ public partial class HomeView
         bool synced = cloud == "" || picked.Any(c => c.Path.StartsWith(cloud + "\\", StringComparison.OrdinalIgnoreCase));
         string what = string.Join("\n", picked.Take(6).Select(c => "•  " + c.Name + (c.Bytes > 0 ? " (" + Folders.Text(c.Bytes) + ")" : ""))) + (picked.Count > 6 ? "\n•  and " + (picked.Count - 6) + " more" : "")
             + (picked.Any(c => c.Folder && !c.Empty) ? "\n\nA folder goes with everything in it." : "") + (synced ? "\n\nFiles in OneDrive also disappear from OneDrive and your other devices." : "");
-        ask("Move " + Kind(picked) + " to the Recycle Bin?", what + "\n\nYou can restore them until you empty the bin. That also frees the space.", "Move to Recycle Bin", delegate { Move(picked); });
+        ask("Move " + Kind(picked) + " to the Recycle Bin?", what + "\n\nYou can restore " + (picked.Count == 1 ? "it" : "them") + " until you empty the bin. That also frees the space.", "Move to Recycle Bin", delegate { Move(picked); });
+    }
+
+    // What's still on the disk. A set with only one left isn't a set any more: there's nothing to compare it with.
+    static List<Choice> Still(List<Choice> all, bool sets)
+    {
+        var l = all.Where(c => c.Folder ? Directory.Exists(c.Path) : File.Exists(c.Path)).ToList(); var alone = new HashSet<string>(l.Where(c => c.Keep != "").GroupBy(c => c.Keep).Where(g => g.Count() == 1).Select(g => g.Key));
+        if (sets) l.RemoveAll(c => alone.Contains(c.Keep)); else foreach (var c in l) if (alone.Contains(c.Keep)) c.Keep = "";
+        return l;
     }
 
     async void Move(List<Choice> picked)
@@ -244,14 +246,12 @@ public partial class HomeView
         }
         catch (Exception e) { failed = " Windows said: " + e.Message; }
         Finished();
-        int changed = picked.Count - ready.Count;
-        found = all.Where(c => c.Folder ? Directory.Exists(c.Path) : File.Exists(c.Path)).ToList();
-        var alone = new HashSet<string>(found.Where(c => c.Keep != "").GroupBy(c => c.Keep).Where(g => g.Count() == 1).Select(g => g.Key));
-        if (tool.Sets) found.RemoveAll(c => alone.Contains(c.Keep)); else foreach (var c in found) if (alone.Contains(c.Keep)) c.Keep = "";
+        int changed = picked.Count - ready.Count; var gone = ready.Where(c => !(c.Folder ? Directory.Exists(c.Path) : File.Exists(c.Path))).ToList(); if (gone.Count > 0) Slices = Personal.Less(Slices, gone, Path.GetPathRoot(Environment.SystemDirectory));
+        found = Still(all, tool.Sets); if (tool.Symbol != "") boxes[tool.Title] = found; foreach (var t in Tools()) if (boxes.ContainsKey(t.Title) && t.Title != tool.Title) boxes[t.Title] = Still(boxes[t.Title], t.Sets); // the same file can be in more than one box
         if (last != null) { last.Junk.RemoveAll(j => j.Bin); last.Junk.AddRange(Cleaner.RecycleBin()); }
-        boxes[tool.Title] = found; ShowFound(); // also says what is left
+        ShowFound(); // also says what is left
         Action<string> tellEnd = delegate(string t) { if (ok < picked.Count && Notices.Guarded) Offer.Make(t + " Windows protects your folders.", "Allow Broom", delegate { Open("windowsdefender://threat"); }); else if (ok > 0) Offer.Make(t, "Open Recycle Bin", delegate { Open("shell:RecycleBinFolder"); }); else say(t); };
-        tellEnd((ok == picked.Count ? "Moved to the Recycle Bin." : ok + " of " + picked.Count + " were moved. The rest are still there, because they're in use or Windows had no permission to move them.") + (changed > 0 ? " " + changed + " changed since Broom looked, so they were left alone." : "") + failed);
+        int stuck = ready.Count - ok; tellEnd((ok == picked.Count ? "Moved to the Recycle Bin." : ok == 0 ? "Nothing was moved." : ok + " of " + picked.Count + (ok == 1 ? " was" : " were") + " moved.") + (stuck > 0 ? " " + Count(stuck, "item is", "items are") + " in use, or Windows had no permission to move " + (stuck == 1 ? "it." : "them.") : "") + (changed > 0 ? " " + Count(changed, "item", "items") + " changed since Broom looked and stayed." : "") + failed);
     }
 
     // ---- the storage picture
@@ -263,7 +263,7 @@ public partial class HomeView
         var got = await Looking("Storage use", t => Personal.Use(Personal.OwnFolders(), apps, Probe.RecycleBinBytes(), total - free, d.Name, t));
         if (got == null) return;
         pageNote.Text = Folders.Text(total - free) + " of " + Folders.Text(total) + " is used, and " + Folders.Text(free) + " is free." + Personal.ClosedNote;
-        got.Add(new Slice { Name = "Free", Colour = "Track", Bytes = free }); Slices = got; Changed();
+        got.Add(new Slice { Name = "Free", Colour = "Track", Bytes = free }); Slices = got; if (!House.On) { shutNote = Personal.ClosedNote; Storage(); useLook.Focus(); return; } Changed();
         var bar = new Grid { Height = 28, Margin = new Thickness(0, 8, 12, 14) }; AutomationProperties.SetName(bar, "Storage: " + string.Join(", ", got.Select(s => s.Name + " " + Folders.Text(s.Bytes))));
         foreach (var s in got.Where(x => x.Bytes > 0))
         {

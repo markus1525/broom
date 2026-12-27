@@ -1,6 +1,6 @@
 # Broom for Mac
 
-Broom 1.6 for Mac, the sister of Broom for Windows. It needs macOS 13 or newer, and works on Macs with an Apple or an Intel chip (tried on Apple only).
+Broom 1.7 for Mac, the sister of Broom for Windows. It needs macOS 13 or newer, and works on Macs with an Apple or an Intel chip (tried on Apple only).
 
 ## Open it
 
@@ -24,7 +24,7 @@ After a new build macOS may ask again, because it sees a new app.
 
 ## What it does
 
-- **Two styles**: Classic has cards and a menu at the side. House has a room for each part, a cat that cleans, and borders and tooltips on everything you can click. You choose at the first start, and any time in Settings. Both do the same.
+- **Two styles**: Classic has cards and a menu at the side. House has a room for each part, a cat that rests, sleeps, looks around and cleans, and borders and tooltips on everything you can click. You choose at the first start, and any time in Settings. Both do the same.
 - **Health check**: speed, storage, startup, heat, battery and temporary files, with the moving picture.
 - **Storage**: temporary files not used for 7 days, crash reports, browser and app caches. Then old downloads, duplicates, screenshots, similar photos, big files, empty folders, and what fills the storage.
 - **Apps**: size, RAM, company, and a check if the company is real. Removes an app and shows what it left behind. Updates through Homebrew, if you have it.

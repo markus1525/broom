@@ -12,7 +12,9 @@ final class Delegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterD
 #if !TEST
         UNUserNotificationCenter.current().delegate = self
 #endif
+        NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { Keys.last = false; NotificationCenter.default.post(name: Keys.mouse, object: nil); return $0 }
         NSEvent.addLocalMonitorForEvents(matching: .keyDown) { e in
+            Keys.last = true
             if e.keyCode == 36 || e.keyCode == 49, let p = Keys.press, !(e.window?.firstResponder is NSText) { p(); return nil } // Return or Space on a part of a picture in House
             guard let k = e.specialKey, [.pageUp, .pageDown, .home, .end].contains(k), let w = e.window, !(w.firstResponder is NSText), let v = Self.pane(w.contentView), let d = v.documentView else { return e }
             let c = v.contentView, most = max(0, d.frame.height - c.bounds.height), page = c.bounds.height * 0.9, now = c.bounds.minY, up = d.isFlipped

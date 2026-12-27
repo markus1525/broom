@@ -110,6 +110,8 @@ On a desktop, Battery is called Power. It says there is no battery, and shows th
 
 ## Storage
 
+The page starts with one bar. **Show what fills it** adds up apps, videos, photos, documents, other files and the Recycle Bin. A click on one of them shows its files, the 300 biggest.
+
 ### Cleaning
 
 | Row | What goes | What it means for you |
@@ -121,7 +123,7 @@ On a desktop, Battery is called Power. It says there is no battery, and shows th
 
 1. Scan. This only looks
 2. Press **See files** to see exactly what would go. **Open full list** shows every file in Notepad
-3. Tick rows yourself, or press **Tick the safe ones**. That ticks everything except the Recycle Bin and browsers that are open
+3. What is safe to clean is ticked already, but not the Recycle Bin and browsers that are open. Take a tick away to keep something
 4. Broom shows a notice, then cleans after you say yes
 
 Files that appear after the scan are left alone. A browser has to be closed before its cache can be cleaned.
@@ -165,7 +167,8 @@ Shows apps with a newer version, with the old and new number side by side. It us
 
 ## Startup
 
-- Apps you can turn off come first, then the ones Broom leaves alone, then the ones that are off
+- Apps that belong together are one group, such as chat apps or game shops. Each group says what happens if you turn it off, and has one switch. Open a group for the single apps
+- What Broom leaves alone is one line at the end
 - After a change, an **Undo** button shows at the bottom
 - Turning an app off doesn't remove it. It just doesn't open by itself any more
 - Protection, tools of PC makers, graphics and cooling tools and drivers have no switch
@@ -186,7 +189,7 @@ Broom only looks when you ask. It doesn't watch in the background and doesn't re
 
 ### Safety check
 
-It only looks. Nothing is changed, and nothing leaves the device. What needs a look comes first, and a button opens the right page of Windows.
+It only looks. Nothing is changed, and nothing leaves the device. It also looks at weak spots, the Wi-Fi, browser extensions, camera and microphone in one go. Each thing that needs a look is a card, the most important first, and a button opens the right page of Windows. What looks fine is one line that opens.
 
 | Part | Red | Yellow | Grey, only information |
 |---|---|---|---|
@@ -278,3 +281,4 @@ You can click anywhere on a row to open it, not only on its button.
 | 1.9 | 24 Dec 2026 | For Windows 10 and 11 laptops and desktops of any maker. Asks for permission on the first start, "This Device" and Account show the real details, Power instead of Battery without one, tools of 16 PC makers protected. Windows asks for permission where a step needs it, Big files over 1 GB and 10 GB, and Broom can update itself |
 | 2.0 | 26 Dec 2026 | The new page Safety, with a safety check and a virus scan with ClamAV. One page asks for all permissions, and one yes in Windows counts until Broom closes. Broom asks at the start if a permission is missing. Every running app is in the list on Health, and long file lists have Show more. Files of projects are left out or marked |
 | 2.4 | 27 Dec 2026 | The style House next to Classic. Safety got one status on top, weak spots, a Wi-Fi check, tracker help, scan of one file, browser extensions, camera and microphone, and a weekly reminder. The first version for the Mac, 1.6. The versions 2.1 to 2.3 are part of it |
+| 2.5 | 27 Dec 2026 | Storage, Startup and Safety look new in Classic: one bar, groups with one switch, and cards. The cat in House is alive in every room, and House is easier to read. The two pictures to choose the style are in Settings too. What is safe to clean is ticked after a scan. For the Mac it's version 1.7 |

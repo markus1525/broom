@@ -91,12 +91,6 @@ public partial class PagesView
 {
     Sure one; // what came out for the last single file
 
-    void OnePart()
-    {
-        var b = Small("Choose a file", "Choose a file to scan", ChooseOne); b.IsEnabled = working == ""; Row("\uE8E5", "Scan one file", "Before you open a download. Drop it anywhere on this window, or choose it", b, true);
-        if (one != null) Shown(one);
-    }
-
     public void ChooseOne()
     {
         if (!Free()) return;
@@ -142,8 +136,9 @@ public partial class PagesView
 
     void WeeklySafety()
     {
-        Switch("SafetyWeeklySwitch", "\uE787", "Weekly safety reminder", "Offers the safety check when you open Broom", Weekly, c => { bool on = c.IsChecked == true; Prefs.Set("safetyweekly", on ? "on" : "off"); say(on ? "Broom reminds you once a week." : "The safety reminder is off."); });
+        Switch("SafetyWeeklySwitch", "\uE787", "Weekly safety reminder", "Offers the safety check when you open Broom", Weekly, c => SetWeekly(c.IsChecked == true));
     }
+    void SetWeekly(bool on) { Prefs.Set("safetyweekly", on ? "on" : "off"); say(on ? "Broom reminds you once a week." : "The safety reminder is off."); }
 
     public void Remind() { if (SafetyDue && working == "") AskSafety("Time for the weekly safety check"); }
 }

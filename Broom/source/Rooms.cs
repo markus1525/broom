@@ -45,7 +45,15 @@ public class Kit
     public Button Go(string symbol, string name, string note, Action act, ImageSource icon = null, string value = "", bool chosen = false)
     {
         var b = new Button { Style = S("PanelLine"), Content = Line(name, value, note, icon, symbol, null) }; AutomationProperties.SetName(b, name); AutomationProperties.SetHelpText(b, (value + " " + note).Trim()); b.Click += delegate { act(); };
-        if (chosen) { b.SetResourceReference(Control.BackgroundProperty, "PanelHi"); AutomationProperties.SetItemStatus(b, "Chosen"); } into.Children.Add(b); return b;
+        if (chosen) { var ink = H.B(Colours.Light ? H.Cream : H.Ink); b.SetResourceReference(Control.BackgroundProperty, "Cream"); b.Foreground = ink; foreach (var t in Words((DockPanel)b.Content)) t.Foreground = ink; AutomationProperties.SetItemStatus(b, "Chosen"); } into.Children.Add(b); return b;
+    }
+
+    static IEnumerable<TextBlock> Words(DependencyObject o) { foreach (var c in LogicalTreeHelper.GetChildren(o).OfType<DependencyObject>()) { if (c is TextBlock) yield return (TextBlock)c; else foreach (var t in Words(c)) yield return t; } }
+
+    // A problem in one line.
+    public void Worry(int level, string text, Action act)
+    {
+        var b = Go(Colours.Sign(level), text, "", act); var l = Words((DockPanel)b.Content).ToList(); Colours.Paint(l[0], Colours.Of(level)); l[l.Count - 1].TextWrapping = TextWrapping.Wrap;
     }
 
     public Button Wide(string text, Action act, bool main = false, bool on = true)
@@ -87,16 +95,18 @@ class Board
     public void Fill(double w, double h, string sig, Func<string, string> name, Func<string, string> value, Func<string, int> level, string chosen, Action<string> act)
     {
         double k = Math.Min(w / 620, h / 470); holder.Width = 590 * k; holder.Height = 400 * k; sig = w + " " + h + sig + chosen + (act == null) + Colours.Light + string.Join("|", at.Keys.Select(x => value(x) + level(x))); if (sig == now) return; now = sig;
-        var f = Keyboard.FocusedElement as Thing; string had = f != null && things.IsAncestorOf(f) ? f.Key : ""; things.Children.Clear();
+        var f = Keyboard.FocusedElement as Thing; string had = f != null && things.IsAncestorOf(f) ? f.Key : ""; things.Children.Clear(); double big = Math.Max(1, k); LiveCat.Place(things, 64 * big, h - 14, 0.62 * big, H.Cream); var names = new List<UIElement>();
         foreach (var x in at)
         {
             string key = x.Key; double tw = 122 * k, th = 100 * k; int l = level(key); var line = new StackPanel { Orientation = Orientation.Horizontal };
             if (l >= 0) line.Children.Add(Colours.Paint(new TextBlock { Text = Colours.Sign(l), FontFamily = (FontFamily)Application(things, "Symbols"), FontSize = 12, Margin = new Thickness(0, 0, 6, 0), VerticalAlignment = VerticalAlignment.Center }, Colours.Of(l)));
             line.Children.Add(Colours.Paint(new TextBlock { Text = name(key), FontSize = 12.5, FontWeight = FontWeights.SemiBold, VerticalAlignment = VerticalAlignment.Center }, "Cream"));
-            var pill = new Border { Child = line, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Padding = new Thickness(10, 3, 10, 4), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(-20, 0, -20, 4) }; pill.SetResourceReference(Border.BackgroundProperty, "Panel"); pill.SetResourceReference(Border.BorderBrushProperty, "Line");
-            string v = value(key); var t = new Thing("Part" + key, name(key), v == "" ? "Not checked yet" : v, act == null ? "" : "Click to see more", Thing.Round(tw, th, 14), new Grid { Width = tw, Height = th, Children = { pill } }, act == null ? null : new Action(delegate { act(key); }), key == chosen);
+            var pill = new Border { Child = line, CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1), Padding = new Thickness(10, 3, 10, 4), HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom, Margin = new Thickness(0, 0, 0, 4) }; pill.SetResourceReference(Border.BackgroundProperty, "Panel"); pill.SetResourceReference(Border.BorderBrushProperty, "Line");
+            string v = value(key); var t = new Thing("Part" + key, name(key), v == "" ? "Not checked yet" : v, act == null ? "" : "Click to see more", Thing.Round(tw, th, 14), new Grid { Width = tw, Height = th }, act == null ? null : new Action(delegate { act(key); }), key == chosen);
             Canvas.SetLeft(t, w / 2 + (x.Value.X - 295) * k - tw / 2); Canvas.SetTop(t, h / 2 + (x.Value.Y - 200) * k - th / 2 + 8 * k); things.Children.Add(t); if (t.Key == had) t.Loaded += delegate { t.Focus(); };
+            var over = new Grid { Width = tw + 80, Height = th, IsHitTestVisible = false, Children = { pill } }; Canvas.SetLeft(over, Canvas.GetLeft(t) - 40); Canvas.SetTop(over, Canvas.GetTop(t)); names.Add(over);
         }
+        foreach (var n in names) things.Children.Add(n); // the names stand above every border
     }
     static object Application(FrameworkElement e, string name) { return e.TryFindResource(name) ?? new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"); }
 }
@@ -132,20 +142,24 @@ public class Hit { public string Symbol = "", Name = "", About = ""; public Imag
 public partial class Broom
 {
     static readonly string[] Pages5 = { "Storage", "Start", "Mine", "Health", "Safety" }, Wides = { "History", "Notices", "Settings", "Pc", "Account", "About" };
-    Action<string, string, string, Action> asks; readonly HouseArt house = new HouseArt(); readonly Grid homeStage = new Grid(); readonly Canvas homeThings = new Canvas(); readonly DockPanel appStage = new DockPanel(), appTools = new DockPanel(); readonly Border shelves = new Border();
-    Board parts, guards; int room; AppItem pick; bool everything, halt, queued, keep, inGround; string stageNow = "", rowsNow = "", liveNow = "", endsNow = "", barNow = "", was = ""; readonly List<Action> back = new List<Action>(); Thing backOne;
+    Action<string, string, string, Action> asks; readonly HouseArt house = new HouseArt(); readonly Grid homeStage = new Grid(); readonly Canvas homeThings = new Canvas(); readonly DockPanel appStage = new DockPanel(), appTools = new DockPanel(); readonly Grid away = new Grid { Visibility = Visibility.Collapsed }; readonly Canvas appFloor = new Canvas { Height = 82, ClipToBounds = true }; readonly Border shelves = new Border();
+    Board parts, guards; int room; AppItem pick; bool everything, halt, queued, keep, inGround; string oddNow = "", stageNow = "", rowsNow = "", liveNow = "", endsNow = "", barNow = "", was = ""; readonly List<Action> back = new List<Action>(); Thing backOne;
 
     void SetUpHouse()
     {
-        home.Changed = health.Changed = pages.Changed = Rooms; pages.Choose = Choose; Tip.SetUp(Get<Canvas>("TipLayer")); homeStage.Children.Add(house.Picture); homeStage.Children.Add(homeThings);
-        var bar = new Border { Padding = new Thickness(18, 9, 14, 7), BorderThickness = new Thickness(0, 0, 0, 1), Child = appTools }; bar.SetResourceReference(Border.BackgroundProperty, "Panel"); bar.SetResourceReference(Border.BorderBrushProperty, "Rule"); DockPanel.SetDock(bar, Dock.Top); appStage.Children.Add(bar); appStage.Children.Add(shelves);
+        home.Changed = health.Changed = pages.Changed = Rooms; pages.Choose = Choose; Tip.SetUp(Get<Canvas>("TipLayer")); homeStage.Children.Add(house.Picture); homeStage.Children.Add(house.Cat); win.Activated += delegate { LiveCat.Front(true); }; win.Deactivated += delegate { LiveCat.Front(false); }; homeStage.Children.Add(homeThings);
+        var bar = new Border { Padding = new Thickness(18, 9, 14, 7), BorderThickness = new Thickness(0, 0, 0, 1), Child = appTools }; bar.SetResourceReference(Border.BackgroundProperty, "Panel"); bar.SetResourceReference(Border.BorderBrushProperty, "Rule"); DockPanel.SetDock(bar, Dock.Top); appStage.Children.Add(bar); DockPanel.SetDock(appFloor, Dock.Bottom); appStage.Children.Add(appFloor); appStage.Children.Add(shelves); // the cat sits on the floor under the shelves
+        var line = new Rectangle { Height = 10, Fill = H.B(H.Wall) }; appFloor.SizeChanged += delegate { line.Width = appFloor.ActualWidth; }; Canvas.SetBottom(line, 0); appFloor.Children.Add(line); var cat = LiveCat.Make(0.55, H.Cream, true); Canvas.SetRight(cat, 62 - 180 * 0.55); Canvas.SetBottom(cat, 10 - 12 * 0.55); appFloor.Children.Add(cat);
         Get<Grid>("Stage").SizeChanged += delegate { Rooms(); }; useTimer.Tick += delegate { if (tabHome.IsChecked == true || Listing) Rooms(); }; Get<Button>("HouseCheck").Click += delegate { AskAll(); }; Get<Button>("RoomStop").Click += delegate { StopAll(); };
         System.ComponentModel.DependencyPropertyDescriptor.FromProperty(TextBlock.TextProperty, typeof(TextBlock)).AddValueChanged(status, delegate { Get<TextBlock>("GroundHint").Visibility = status.Text == "" ? Visibility.Visible : Visibility.Hidden; });
         win.StateChanged += delegate { house.Picture.Go(); Rooms(); };
-        var find = Get<TextBox>("HouseSearch"); find.TextChanged += delegate { Get<TextBlock>("HouseHint").Visibility = find.Text == "" ? Visibility.Visible : Visibility.Hidden; ShowHits(); };
-        find.KeyDown += delegate(object o, KeyEventArgs e) { if (e.Key != Key.Enter) return; e.Handled = true; var first = Get<StackPanel>("HitRows").Children.OfType<Button>().FirstOrDefault(); if (first != null) first.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); };
-        win.PreviewMouseDown += delegate { if (House.On && find.Text != "" && !Get<Border>("Hits").IsMouseOver && !Get<Border>("HouseFind").IsMouseOver) find.Clear(); };
+        var find = Get<TextBox>("HouseSearch"); find.TextChanged += delegate { Get<TextBlock>("HouseHint").Visibility = find.Text == "" ? Visibility.Visible : Visibility.Hidden; if (Shelves) search.Text = find.Text; ShowHits(); }; search.TextChanged += delegate { if (Shelves && find.Text != search.Text) find.Text = search.Text; };
+        find.KeyDown += delegate(object o, KeyEventArgs e) { if (e.Key != Key.Enter) return; e.Handled = true; if (Shelves) { pick = Sorted().FirstOrDefault(); Rooms(); return; } var first = Get<StackPanel>("HitRows").Children.OfType<Button>().FirstOrDefault(); if (first != null) first.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); };
+        win.PreviewMouseDown += delegate { if (House.On && !Shelves && find.Text != "" && !Get<Border>("Hits").IsMouseOver && !Get<Border>("HouseFind").IsMouseOver) find.Clear(); };
     }
+
+    // In the Apps room the search in the bar looks through the shelves, so there is only one.
+    bool Shelves { get { return House.On && (Here.Name == "TabMine" || Here.Name == "TabUpdates"); } }
 
     // Everything that is somewhere else in House, and the way back to Classic.
     void Shift(FrameworkElement e, Panel to) { var from = (Panel)e.Parent; int i = from.Children.IndexOf(e); from.Children.RemoveAt(i); to.Children.Add(e); back.Insert(0, delegate { to.Children.Remove(e); from.Children.Insert(i, e); }); }
@@ -156,14 +170,14 @@ public partial class Broom
         var bodyBack = Get<Border>("BodyBack"); stageNow = rowsNow = endsNow = barNow = was = "";
         if (!House.On)
         {
-            PutStatus(false); foreach (var b in back) b(); back.Clear(); bodyBack.SetResourceReference(Border.BackgroundProperty, "Back"); Get<TextBox>("HouseSearch").Clear(); foreach (string x in new[] { "Room", "RoomWork", "RoomEnds" }) See(x, false); return;
+            PutStatus(false); foreach (var b in back) b(); back.Clear(); bodyBack.SetResourceReference(Border.BackgroundProperty, "Back"); Get<TextBox>("HouseSearch").Clear(); Get<StackPanel>("HealthOdd").Children.Clear(); foreach (string x in new[] { "Room", "RoomWork", "RoomEnds" }) See(x, false); return;
         }
         if (back.Count > 0) return;
         Put(Get<FrameworkElement>("SideMenu"), UIElement.VisibilityProperty, Visibility.Collapsed); Put(Get<FrameworkElement>("HouseBar"), UIElement.VisibilityProperty, Visibility.Visible); Put(Get<FrameworkElement>("HouseLeft"), UIElement.VisibilityProperty, Visibility.Visible);
         Put(Get<ColumnDefinition>("LeftSide"), ColumnDefinition.WidthProperty, new GridLength(1, GridUnitType.Star)); Put(Get<ColumnDefinition>("RightSide"), ColumnDefinition.WidthProperty, new GridLength(372)); Put(Get<Grid>("Body"), FrameworkElement.MarginProperty, new Thickness(18, 18, 8, 14)); Put(bodyBack, Border.CornerRadiusProperty, new CornerRadius(0));
         Put(Get<ColumnDefinition>("HealthRight"), ColumnDefinition.WidthProperty, new GridLength(0)); Put(Get<FrameworkElement>("HealthSide"), Grid.ColumnProperty, 0); Put(Get<FrameworkElement>("HealthSide"), Grid.RowProperty, 1); Put(Get<FrameworkElement>("CpuApps"), FrameworkElement.MinHeightProperty, 0.0);
         foreach (string x in new[] { "PickMove", "PickExtra", "PickSum" }) { var e = Get<FrameworkElement>(x); Put(e, DockPanel.DockProperty, Dock.Top); Put(e, FrameworkElement.MarginProperty, new Thickness(0, 4, 0, 4)); }
-        var box = Get<Border>("SearchBox"); Put(box, FrameworkElement.WidthProperty, 168.0); Put(box, FrameworkElement.HeightProperty, 32.0); Put(box, FrameworkElement.MarginProperty, new Thickness(10, 0, 0, 0)); Shift(box, appTools); Shift(sort, appTools); Put(sort.Children[0], UIElement.VisibilityProperty, Visibility.Collapsed);
+        var box = Get<Border>("SearchBox"); if (away.Parent == null) appTools.Children.Add(away); Shift(box, away); Shift(sort, appTools);
         var all = Get<WrapPanel>("MakerChips").Children.OfType<RadioButton>().First(); all.IsChecked = true; // no filter that nobody can see
     }
 
@@ -227,15 +241,17 @@ public partial class Broom
     void HouseView()
     {
         if (!House.On) return; string p = Here.Name.Substring(3), wait = Waiting; bool wide = Wides.Contains(p), busy = wait != "", problem = p == "Health" && home.Opened != "";
+        LiveCat.Now(home.Sweeping || Regex.IsMatch(wait, "^(Moving|Removing)") ? Mood.Sweep : busy || p == "Mine" && loading < 100 ? Mood.Look : Mood.Rest, p + room + home.Opened + pages.Guardian + home.EndSign + home.TickedBytes + health.StartSign + (pick == null ? "" : pick.Name), !status.Text.StartsWith("Stopp"));
         if (p != "Health" && home.Opened != "") home.Shut();
-        if (p != was) { if (was == "Safety") pages.Leave(); if (p == "Mine" && !keep) pick = null; keep = false; was = p; Tip.Hide(); Get<ScrollViewer>("Room").ScrollToTop(); }
+        if (p != was) { if (was == "Safety") pages.Leave(); if (p == "Mine" && !keep) pick = null; keep = false; bool shop = p == "Mine" || p == "Updates"; var find = Get<TextBox>("HouseSearch"); if (!shop && (was == "Mine" || was == "Updates")) search.Clear(); string word = shop ? "Find an app or company" : "Find a tool or an app"; Get<TextBlock>("HouseHint").Text = word; AutomationProperties.SetName(find, word); if (shop) find.Text = search.Text; else if (was != "") find.Clear(); ShowHits(); was = p; Tip.Hide(); Get<ScrollViewer>("Room").ScrollToTop(); }
         Get<ColumnDefinition>("LeftSide").Width = wide ? new GridLength(214) : new GridLength(1, GridUnitType.Star); Get<ColumnDefinition>("RightSide").Width = wide ? new GridLength(1, GridUnitType.Star) : new GridLength(372); Get<Grid>("Body").Margin = wide ? new Thickness(30, 22, 14, 12) : new Thickness(18, 18, 8, 14); Get<Grid>("Body").MaxWidth = wide ? 860 : double.PositiveInfinity;
         Get<Border>("BodyBack").SetResourceReference(Border.BackgroundProperty, wide ? "Back" : "Panel"); See("Ground", !wide); PutStatus(!wide); Get<TextBlock>("GroundHint").Text = Hint(p);
         foreach (string x in new[] { "Check", "Startup", "Apps", "Empty", "MakerBar" }) See(x, false); See("Home", problem); See("Health", p == "Health" && !problem); bool own = p == "Home" || p == "Start" || p == "Mine"; See("Room", own); if (!wide) { See("Refresh", false); See("PageHead", p != "Storage" && !problem); }
         TopBar(p); See("RoomWork", busy && !wide && p != "Storage"); See("RoomEnds", !busy && !wide);
         if (busy) { double x = Far; var bar = Get<ProgressBar>("RoomWorkBar"); bar.IsIndeterminate = x < 0 && Motion.On; bar.Value = Math.Max(0, x); Get<TextBlock>("RoomWorkText").Text = wait + (x < 0 ? "…" : "… " + x.ToString("0") + "%"); See("RoomStop", everything || home.CanHalt || pages.CanStop); }
-        See("TaskBar", p == "Mine" && !busy && loading < 100); if (p == "Home") HomePanel(); else if (p == "Start") StartPanel(); else if (p == "Mine") AppPanel(); else if (p == "Health") Rest("Health", home.CheckText, problem ? null : new Action<Kit>(k => k.Wide(home.Checked ? "Check again" : "Check the health", delegate { home.AskScan(""); }, true)));
+        See("TaskBar", p == "Mine" && !busy && loading < 100); if (p == "Home") HomePanel(); else if (p == "Start") StartPanel(); else if (p == "Mine") AppPanel(); else if (p == "Health") Rest("Health", home.CheckText, problem ? null : new Action<Kit>(k => k.Wide(home.Checked ? "Check again" : "Check the health", delegate { home.AskScan(""); }, !home.Checked)));
         else if (p == "Storage") Rest("", "", home.Ends); else if (p == "Updates") Rest(null, "", k => k.Wide("Back to the apps", delegate { tabMine.IsChecked = true; }));
+        if (p == "Health" && !problem) { var l = home.Worries(); string now = Colours.Light + string.Join("|", l.Select(x => x.Value)); var odd = Get<StackPanel>("HealthOdd"); if (now != oddNow || odd.Children.Count != l.Count) { oddNow = now; odd.Children.Clear(); var k = new Kit(win, odd); foreach (var x in l) { string key = x.Key; k.Worry(1, x.Value, delegate { home.Problem(key); }); } } }
         var stage = Get<Grid>("Stage"); double w = stage.ActualWidth, h = stage.ActualHeight; if (w < 40 || h < 40) return; string size = p + "|" + (int)w + "|" + (int)h + "|" + Colours.Light + "|";
         if (wide) Menu(p, size); else if (p == "Home") HomeStage(w, h, size); else if (p == "Storage") { if (home.Using) UseStage(w, h, size); else Attic(w, h, size); } else if (p == "Start") StartStage(w, size); else if (p == "Mine" || p == "Updates") AppStage(w, size); else if (p == "Health") HealthStage(w, h); else SafeStage(w, h);
     }
@@ -247,22 +263,24 @@ public partial class Broom
             case "Home": return Enumerable.Range(0, 5).Any(i => State(i).On) ? "A light is on where something needs you." : !home.Checked ? "Broom hasn't looked yet. “Check everything” is a good start." : "All lights are off. Nothing needs you now.";
             case "Storage": return home.Using ? "Everything on this device, each in its real size." : home.AnyOpen ? "A bigger box takes more space. Click one to see what's inside." : "Click a box to look inside. Nothing goes without your yes.";
             case "Start": return "Click a block to put it to sleep, or to wake it up."; case "Mine": case "Updates": return "A bigger picture takes more space. Click an app to see more.";
-            case "Health": return "Click a part to see how it's doing."; case "Safety": return "Broom looks when you ask. Your antivirus keeps watch all the time.";
+            case "Health": return "Click a part to see how it's doing."; case "Safety": return "Click a part to see more. Your antivirus keeps watch all the time.";
         }
         return "";
     }
 
     Thing Icon(string key, string symbol, string name, string does, bool on, Action act, bool dot = false)
     {
-        var g = new Grid { Width = 34, Height = 32 }; g.Children.Add(Colours.Paint(new TextBlock { Text = symbol, FontFamily = (FontFamily)win.FindResource("Symbols"), FontSize = 17, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }, "Cream"));
+        var g = new Grid { Width = 34, Height = 32 }; g.Children.Add(Colours.Paint(new TextBlock { Text = symbol, FontFamily = (FontFamily)win.FindResource("Symbols"), FontSize = 17, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center }, "Cream")); if (on) { ((TextBlock)g.Children[0]).Foreground = H.B(Colours.Light ? H.Cream : H.Ink); var full = new Border { CornerRadius = new CornerRadius(7) }; full.SetResourceReference(Border.BackgroundProperty, "Cream"); g.Children.Insert(0, full); }
         if (dot) { var e = new Ellipse { Width = 9, Height = 9, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, 3, 3, 0) }; e.SetResourceReference(Shape.FillProperty, "Coral"); g.Children.Add(e); }
         return new Thing(key, name, dot ? "Something new" : "", does, Thing.Round(34, 32, 7), g, act, on, true) { VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(3, 0, 3, 0) };
     }
 
+    bool Seen { get { return home.LastLook != "Not checked yet"; } } // before the first check the bright button is "Check everything"
+
     void TopBar(string p)
     {
         int r = Array.IndexOf(Pages5, p == "Updates" ? "Mine" : p); bool diary = p == "History" || p == "Notices", set = Wides.Contains(p) && !diary, dot = Get<FrameworkElement>("BellDot").Visibility == Visibility.Visible;
-        Get<TextBlock>("HouseTitle").Text = r >= 0 ? HouseArt.Rooms[r] : diary ? "Diary" : set ? "Settings" : "Broom"; Get<TextBlock>("HouseLine").Text = r >= 0 ? State(r).Line : diary ? "What Broom did and noticed" : set ? "" : home.LastLook; Get<TextBlock>("HouseLine").Visibility = Get<TextBlock>("HouseLine").Text == "" ? Visibility.Collapsed : Visibility.Visible; Get<Button>("HouseCheck").IsEnabled = Waiting == "";
+        Get<TextBlock>("HouseTitle").Text = r >= 0 ? HouseArt.Rooms[r] : diary ? "Diary" : set ? "Settings" : "Broom"; Get<TextBlock>("HouseLine").Text = r >= 0 ? State(r).Line : diary ? "What Broom did and noticed" : set ? "" : home.LastLook; Get<TextBlock>("HouseLine").Visibility = Get<TextBlock>("HouseLine").Text == "" ? Visibility.Collapsed : Visibility.Visible; var check = Get<Button>("HouseCheck"); check.IsEnabled = Waiting == ""; bool first = p == "Home" && !Seen; if (first) { check.SetResourceReference(Control.BackgroundProperty, "Main"); check.SetResourceReference(Control.ForegroundProperty, "Ink"); } else { check.ClearValue(Control.BackgroundProperty); check.ClearValue(Control.ForegroundProperty); }
         string sig = (p == "Home") + "|" + diary + set + dot + Colours.Light + (p == "About" || p == "Updates"); if (sig == barNow) return; barNow = sig; var tools = Get<StackPanel>("HouseTools"); while (tools.Children.Count > 2) tools.Children.RemoveAt(2);
         tools.Children.Add(Icon("Diary", "\uE82D", "Diary", "What Broom did and noticed", diary, delegate { Get<RadioButton>(dot ? "TabNotices" : "TabHistory").IsChecked = true; }, dot)); tools.Children.Add(Icon("Settings", "\uE713", "Settings", "Style, reminders, this device", set, delegate { Get<RadioButton>("TabSettings").IsChecked = true; }));
         var left = Get<StackPanel>("HouseBack"); bool had = backOne != null && backOne.IsKeyboardFocused; left.Children.Clear(); backOne = null; if (p == "Home") return;
@@ -271,7 +289,7 @@ public partial class Broom
 
     void ShowHits()
     {
-        string t = Get<TextBox>("HouseSearch").Text.Trim(); var rows = Get<StackPanel>("HitRows"); rows.Children.Clear(); See("Hits", t != ""); if (t == "") return; var k = new Kit(win, rows); var l = home.Hits(t);
+        string t = Get<TextBox>("HouseSearch").Text.Trim(); var rows = Get<StackPanel>("HitRows"); rows.Children.Clear(); if (Shelves) t = ""; See("Hits", t != ""); if (t == "") return; var k = new Kit(win, rows); var l = home.Hits(t);
         if (l.Count == 0) k.Fine("Nothing found. Try another word, such as slow, battery or clean."); foreach (var x in l) { var hit = x; var b = k.Go(x.Icon != null ? "" : x.Symbol == "" ? "letter" : x.Symbol, x.Name, x.About, delegate { Get<TextBox>("HouseSearch").Clear(); hit.Go(); }, x.Icon); b.Margin = new Thickness(0); }
     }
 
@@ -329,12 +347,12 @@ public partial class Broom
 
     void HomePanel()
     {
-        int r = room; Action<Kit> into = k => k.Wide("Go into " + HouseArt.Rooms[r], delegate { Get<RadioButton>("Tab" + Pages5[r]).IsChecked = true; }); var light = State(r);
+        int r = room; Action<Kit, bool> go = (k, main) => k.Wide("Go into " + HouseArt.Rooms[r], delegate { Get<RadioButton>("Tab" + Pages5[r]).IsChecked = true; }, main); Action<Kit> into = k => go(k, false); var light = State(r);
         if (r == 0)
         {
             var d = Disk; long b = home.TickedBytes; bool some = home.HasOld;
-            Panel("Storage", Folders.Text(d.AvailableFreeSpace) + " free of " + Folders.Text(d.TotalSize), home.OldSign, "", k => { k.Add(FullBar(d)); home.OldRows(k); }, "" + home.Checked + some + b, k => {
-                if (some) { k.Fine("Your own files stay where they are."); k.Wide(b > 0 ? "Clean " + Folders.Text(b) : "Nothing ticked", home.AskClean, true, b > 0); } else if (!home.Checked) k.Wide("Look for old files", delegate { home.AskScan("Here"); }, true); into(k); });
+            Panel("Storage", Folders.Text(d.AvailableFreeSpace) + " free of " + Folders.Text(d.TotalSize), home.OldSign, "", k => { k.Add(FullBar(d)); home.OldRows(k); }, "" + Seen + home.Checked + some + b, k => {
+                if (some) { k.Fine("Your own files stay where they are."); k.Wide(b > 0 ? "Clean " + Folders.Text(b) : "Nothing ticked", home.AskClean, true, b > 0); } else if (!home.Checked) k.Wide("Look for old files", delegate { home.AskScan("Here"); }, Seen); into(k); });
         }
         else if (r == 1)
         {
@@ -346,15 +364,15 @@ public partial class Broom
         {
             var big = all.OrderByDescending(a => a.SizeKb).Take(5).ToList(); var n = pages.NewApps;
             Panel("Apps", all.Count == 0 ? "Reading your apps…" : Kit.Count(all.Count, "app", "apps") + " on this device.", string.Join("|", big.Select(a => a.Name + a.SizeKb)) + n.Count, "", k => {
-                if (n.Count > 0) { k.Small("Newer versions"); foreach (var x in n.Take(6)) k.Fact(x.Name, x.New); } k.Small("These take the most space"); foreach (var a in big) { var app = a; k.Go(a.Icon == null ? "letter" : "", a.Name, "", delegate { pick = app; keep = true; tabMine.IsChecked = true; }, a.Icon, a.SizeKb > 0 ? Folders.Text(a.SizeKb * 1024) : "…"); } }, "" + n.Count, k => {
-                if (n.Count > 0) k.Wide("See the updates", delegate { Get<RadioButton>("TabUpdates").IsChecked = true; }, true); else k.Wide("Choose apps to remove", delegate { tabMine.IsChecked = true; }, true); into(k); });
+                if (n.Count > 0) { k.Small("Newer versions"); foreach (var x in n.Take(6)) k.Fact(x.Name, x.New); } k.Small("These take the most space"); foreach (var a in big) { var app = a; k.Go(a.Icon == null ? "letter" : "", a.Name, "", delegate { pick = app; keep = true; tabMine.IsChecked = true; }, a.Icon, a.SizeKb > 0 ? Folders.Text(a.SizeKb * 1024) : "…"); } }, "" + n.Count + Seen, k => {
+                if (n.Count > 0) k.Wide("See the updates", delegate { Get<RadioButton>("TabUpdates").IsChecked = true; }, Seen); go(k, Seen && n.Count == 0); });
         }
         else if (r == 3)
         {
             double used, total; Probe.Ram(out used, out total); double ram = 100 * used / total, cpu = Probe.Cpu(); int charge = ThisPc.Desktop ? -1 : Battery.Percent();
-            Panel("Health", light.On ? "Something needs a look." : "Nothing is holding this device up now.", "", (int)ram + "|" + (int)cpu + "|" + charge, k => { k.Small("Right now"); k.Level("RAM in use", ram, ram >= 95 ? 2 : ram >= 85 ? 1 : 0); k.Level("Processor", cpu, cpu >= 85 ? 1 : 0); if (charge >= 0) k.Level("Battery charge", charge, charge > 20 ? 0 : charge > 7 ? 1 : 2); }, "", k => { k.Wide("Check the health", delegate { home.AskScan(""); }, true); into(k); });
+            var worries = home.Worries(); Panel("Health", worries.Count > 0 ? Kit.Count(worries.Count, "thing needs", "things need") + " a look." : light.On ? light.Line + "." : "Nothing is holding this device up now.", string.Join("|", worries.Select(x => x.Value)), (int)ram + "|" + (int)cpu + "|" + charge, k => { foreach (var x in worries) { string key = x.Key; k.Worry(1, x.Value, delegate { tabHealth.IsChecked = true; home.Problem(key); }); } k.Small("Right now"); k.Level("RAM in use", ram, ram >= 95 ? 2 : ram >= 85 ? 1 : 0); k.Level("Processor", cpu, cpu >= 85 ? 1 : 0); if (charge >= 0) k.Level("Battery charge", charge, charge > 20 ? 0 : charge > 7 ? 1 : 2); }, "" + Seen + home.Checked, k => { k.Wide(home.Checked ? "Check again" : "Check the health", delegate { home.AskScan(""); }, Seen && !home.Checked); into(k); });
         }
-        else pages.HomePanel((note, still, inside, first, ask) => Panel("Safety", note, still, "", inside, first, k => { k.Wide(first, ask, first == "Check the safety"); into(k); }));
+        else pages.HomePanel((note, still, inside, first, ask) => Panel("Safety", note, still, "", inside, first, k => { k.Wide(first, ask, Seen && first == "Check the safety"); into(k); }));
     }
 
     UIElement FullBar(DriveInfo d)
@@ -364,7 +382,7 @@ public partial class Broom
         return g;
     }
 
-    void Helper(Kit k, StartupApp s) { k.Fact(s.Name, "", s.Company, s.Icon, s.Icon == null ? "letter" : "", k.Chip("Turn off", "Turn off " + s.Name + " at startup", delegate { health.AskSwitch(s); })); }
+    void Helper(Kit k, StartupApp s) { k.Fact(s.Name, "", s.Does != "" ? s.Does : s.Company, s.Icon, s.Icon == null ? "letter" : "", k.Chip("Turn off", "Turn off " + s.Name + " at startup", delegate { health.AskSwitch(s); })); }
     void StartEnds(Kit k, List<StartupApp> l)
     {
         if (l.Count == 0) return; k.Fine("You can still open them yourself any time."); k.Wide(l.Count == 1 ? "Turn it off" : "Turn off all " + l.Count, delegate { if (l.Count == 1) health.AskSwitch(l[0]); else health.AskAll(l); }, true); k.Wide("Keep " + (l.Count == 1 ? "it" : "them") + " on", health.KeepLoose);
@@ -400,17 +418,17 @@ public partial class Broom
         Fill(sig + "boxes" + sweeps + string.Join("|", l.Select(x => x.Line + x.Value + x.Bytes + x.Open + x.Chosen)), delegate
         {
             var root = new Grid(); root.Children.Add(AtticWall()); var c = new Canvas(); root.Children.Add(c); double w = sw - 56, h = sh - 12; var open = l.Where(x => x.Open).ToList(); var shut = l.Where(x => !x.Open).ToList();
-            Action<double, double> cat = delegate(double x, double y) { Place(c, new Art((p, a, b, t) => { p.Scale(0.8); p.Cat(84, 151, sweeps ? (double?)(Motion.On ? Math.Sin(t * 9) * 13 : 0) : null); p.Back(); }) { Width = 150, Height = 122, Moves = () => sweeps && Motion.On }, x - 75, y - 121); };
+            Action<double, double, double> cat = (x, y, size) => LiveCat.Place(c, x, y, size, H.Ink);
             if (open.Count == 0) // nothing opened yet: seven boxes of the same size
             {
-                double bw = (w - 24) / 4, bh = Math.Min(92, h * 0.17); cat(28 + w / 2, h - 2 * bh - 7); for (int i = 0; i < shut.Count; i++) Box(c, shut[i], new Rect(28 + (i < 4 ? i : i - 3.5) * (bw + 8), h - bh - (i < 4 ? 0 : bh + 7), bw, bh), true); return root;
+                double bw = (w - 24) / 4, bh = Math.Min(92, h * 0.17); cat(28 + w / 2, h - 2 * bh - 7, 0.8); for (int i = 0; i < shut.Count; i++) Box(c, shut[i], new Rect(28 + (i < 4 ? i : i - 3.5) * (bw + 8), h - bh - (i < 4 ? 0 : bh + 7), bw, bh), true); return root;
             }
             double high = h * (shut.Count == 0 ? 0.6 : 0.42); var floor = Pile.Stack(open.Select(x => x.Bytes).ToList(), w, high);
             if (shut.Count > 0)
             {
-                double bw = Math.Min(96, (w - (shut.Count - 1) * 8) / shut.Count), y = h * 0.47, x = 28 + (w - bw * shut.Count - 8 * (shut.Count - 1)) / 2; Place(c, new Rectangle { Width = w + 16, Height = 7, Fill = H.B(H.Wall) }, 20, y); for (int i = 0; i < shut.Count; i++) Box(c, shut[i], new Rect(x + i * (bw + 8), y - 54, bw, 54), true);
+                double bw = Math.Min(96, (w - (shut.Count - 1) * 8) / shut.Count), y = h * 0.47, x = 28 + (w - bw * shut.Count - 8 * (shut.Count - 1)) / 2; Place(c, new Rectangle { Width = w + 16, Height = 7, Fill = H.B(H.Wall) }, 20, y); for (int i = 0; i < shut.Count; i++) Box(c, shut[i], new Rect(x + i * (bw + 8), y - 54, bw, 54), true); cat(28 + w * 0.64, y - 54, 0.62);
             }
-            else { var first = floor.Where(r => r.X == 0).ToList(); cat(28 + (first.Count > 0 ? first[0].Width : w) * 0.62, h - high + (first.Count > 0 ? first.Min(r => r.Y) : 0)); }
+            else { var first = floor.Where(r => r.X == 0).ToList(); cat(28 + (first.Count > 0 ? first[0].Width : w) * 0.62, h - high + (first.Count > 0 ? first.Min(r => r.Y) : 0), 0.8); }
             for (int i = 0; i < open.Count; i++) { var r = floor[i]; r.Offset(28, h - high); Box(c, open[i], r, false); } return root;
         });
     }
@@ -434,8 +452,8 @@ public partial class Broom
         var l = health.Starters; bool lit = health.Loose.Count > 0; Fill(sig + lit + (l == null) + (l == null ? "" : string.Join("|", l.Select(s => s.Name + s.On + s.CanSwitch + (s.Icon != null)))), delegate
         {
             Color ink = lit ? H.Ink : H.Cream; var root = new DockPanel { Background = H.B(lit ? H.Violet : H.Calm) }; var floor = new Art((c, w, h, t) => {
-                c.Box(0, h - 12, w, 12, H.Wall); c.At(w - 250, h - 12); c.Box(120, -66, 84, 9, H.Ink); c.Box(128, -58, 9, 58, H.Ink); c.Box(187, -58, 9, 58, H.Ink); c.Line("M144-122L132-112M180-122L192-112", H.Coral, 9); c.Dot(162, -98, 31, H.Ink); c.Dot(162, -98, 24, H.Cream); c.Line("M162-113V-98L173-91", H.Ink, 5); c.Scale(0.85); c.Cat(60, 0); c.Back(2); }) { Height = 146 };
-            DockPanel.SetDock(floor, Dock.Bottom); root.Children.Add(floor); var rows = new StackPanel { Margin = new Thickness(24, 20, 14, 10) }; root.Children.Add(Scroll(rows));
+                c.Box(0, h - 12, w, 12, H.Wall); c.At(w - 250, h - 12); c.Box(120, -66, 84, 9, H.Ink); c.Box(128, -58, 9, 58, H.Ink); c.Box(187, -58, 9, 58, H.Ink); c.Line("M144-122L132-112M180-122L192-112", H.Coral, 9); c.Dot(162, -98, 31, H.Ink); c.Dot(162, -98, 24, H.Cream); c.Line("M162-113V-98L173-91", H.Ink, 5); c.Back(); }) { Height = 146 };
+            var cat = LiveCat.Make(0.85, ink); Canvas.SetRight(cat, 199 - 180 * 0.85); Canvas.SetBottom(cat, 12 - 12 * 0.85); var under = new Grid { Height = 146, Children = { floor, new Canvas { Children = { cat } } } }; DockPanel.SetDock(under, Dock.Bottom); root.Children.Add(under); var rows = new StackPanel { Margin = new Thickness(24, 20, 14, 10) }; root.Children.Add(Scroll(rows));
             foreach (int part in new[] { 0, 1, 2 })
             {
                 var some = (l ?? new List<StartupApp>()).Where(s => (part == 2 ? !s.CanSwitch : s.CanSwitch && s.On == (part == 0))).ToList(); if (some.Count == 0) continue;
@@ -453,7 +471,7 @@ public partial class Broom
         if (s.Icon != null) { var pic = new Image { Source = s.Icon, Width = 38, Height = 38 }; RenderOptions.SetBitmapScalingMode(pic, BitmapScalingMode.HighQuality); face.Children.Add(pic); } else { var letter = Big(s.Name.Substring(0, 1).ToUpperInvariant(), 28, s.On && can && i < 2 ? H.Ink : H.Cream); letter.HorizontalAlignment = HorizontalAlignment.Center; letter.VerticalAlignment = VerticalAlignment.Center; face.Children.Add(letter); }
         var top = new Grid { Width = 92, Height = 66 }; top.Children.Add(face); if (!s.On) { var z = Big("z z", 15, ink); z.HorizontalAlignment = HorizontalAlignment.Right; z.VerticalAlignment = VerticalAlignment.Top; z.Margin = new Thickness(0, -6, 0, 0); top.Children.Add(z); }
         var sp = new StackPanel { Width = 104, Height = 118, Margin = new Thickness(0) }; top.Margin = new Thickness(0, 8, 0, 6); sp.Children.Add(top); sp.Children.Add(new TextBlock { Text = s.Name, FontSize = 12, FontWeight = FontWeights.Medium, Foreground = H.B(ink), TextAlignment = TextAlignment.Center, TextWrapping = TextWrapping.Wrap, TextTrimming = TextTrimming.CharacterEllipsis, MaxHeight = 33, Margin = new Thickness(4, 0, 4, 0) });
-        return new Thing("Start" + s.Name.GetHashCode().ToString("x"), s.Name, !can ? "Better left alone" : s.On ? "Starts by itself" : "Asleep", !can ? (s.Lock != "" ? s.Lock : "Change it in the app itself") : s.On ? "Click to turn it off" : "Click to turn it on again", Thing.Round(104, 118, 12), sp, can ? new Action(delegate { health.AskSwitch(s); }) : null) { Margin = new Thickness(0, 0, 8, 6) };
+        return new Thing("Start" + s.Name.GetHashCode().ToString("x"), s.Name, !can ? "Better left alone" : s.On ? "Starts by itself" : "Asleep", !can ? (s.Lock != "" ? s.Lock : "Change it in the app itself") : (s.Does == "" ? "" : s.Does + ". ") + (s.On ? "Click to turn it off" : "Click to turn it on again"), Thing.Round(104, 118, 12), sp, can ? new Action(delegate { health.AskSwitch(s); }) : null) { Margin = new Thickness(0, 0, 8, 6) };
     }
 
     void StartPanel()
@@ -471,8 +489,8 @@ public partial class Broom
         var l = Sorted(); double most = Math.Max(1, all.Count == 0 ? 1 : all.Max(a => a.SizeKb)); var fresh = new HashSet<string>(pages.NewApps.Select(x => x.Name), StringComparer.CurrentCultureIgnoreCase); int n = Math.Max(3, (int)((sw - 44) / 112)); double w = Math.Floor((sw - 44) / n);
         Fill(sig + (pick == null ? "" : pick.Name) + "|" + string.Join("|", l.Select(a => a.Name + a.SizeKb + a.Level + (a.Icon != null))) + fresh.Count, delegate
         {
-            var old = shelves.Child as ScrollViewer; double at = old == null ? 0 : old.VerticalOffset; var rows = new StackPanel { Margin = new Thickness(16, 0, 16, 16) }; appStage.Background = H.B(H.Calm);
-            if (l.Count == 0) { rows.Children.Add(new Art((c, a, b, t) => c.Cat(a / 2, 130)) { Height = 138, Margin = new Thickness(0, 80, 0, 0) }); var none = Big(all.Count == 0 ? "Reading your apps…" : "No app found", 18, H.Cream); none.HorizontalAlignment = HorizontalAlignment.Center; none.Margin = new Thickness(0, 12, 0, 0); rows.Children.Add(none); }
+            var old = shelves.Child as ScrollViewer; double at = old == null ? 0 : old.VerticalOffset; var rows = new StackPanel { Margin = new Thickness(16, 0, 16, 16) }; appStage.Background = H.B(H.Calm); appFloor.Visibility = l.Count == 0 ? Visibility.Collapsed : Visibility.Visible; ((Rectangle)appFloor.Children[0]).Fill = H.B(H.Wall);
+            if (l.Count == 0) { var cat = LiveCat.Make(0.9, H.Cream); cat.Margin = new Thickness(81, 40, 0, 0); rows.Children.Add(cat); /* it sits left of the middle of its picture */ var none = Big(all.Count == 0 ? "Reading your apps…" : "No app found", 18, H.Cream); none.HorizontalAlignment = HorizontalAlignment.Center; none.Margin = new Thickness(0, 12, 0, 0); rows.Children.Add(none); }
             for (int i = 0; i < l.Count; i += n)
             {
                 var up = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) }; var names = new StackPanel { Orientation = Orientation.Horizontal, Height = 40, Margin = new Thickness(0, 5, 0, 0) };
@@ -554,11 +572,19 @@ public partial class HomeView
     public string CheckText { get { return busy ? "Broom looks at one part after the other." : last == null ? "What this device is doing right now." : title.Text + "."; } }
     public string LastLook { get { return last != null ? "Checked today at " + scanned : note.Text.StartsWith("Last check") ? note.Text.Split(':')[0] + (note.Text.Contains(" today at ") ? ":" + note.Text.Split(':')[1] : "") : "Not checked yet"; } }
 
+    // What the health check found, by name: the part, and its worst problem.
+    public List<KeyValuePair<string, string>> Worries()
+    {
+        var l = new List<KeyValuePair<string, string>>(); if (last == null) return l;
+        foreach (var x in new[] { new { K = "Slow", L = SlowList() }, new { K = "Fan", L = FanList() }, new { K = "Battery", L = BatteryList() } }) { var f = x.L.FirstOrDefault(y => y.Bad); if (f != null) l.Add(new KeyValuePair<string, string>(x.K, f.Title)); }
+        return l;
+    }
+
     // True with the reason when the Health room needs a look.
     public bool Unwell(out string line)
     {
         double used, total; Probe.Ram(out used, out total); double ram = 100 * used / total; bool slow = false, hot = false, weak = false; if (last != null) { slow = SlowList().Any(f => f.Bad); hot = last.Slowdowns > 0; weak = last.BatteryLevel > 0; }
-        line = ram >= 85 ? "RAM is getting full" : hot ? "It got hot lately" : weak ? "The battery is weak" : slow ? "Needs a look" : "RAM " + ram.ToString("0") + "%"; return ram >= 85 || hot || weak || slow;
+        line = ram >= 85 ? "RAM nearly full" : hot ? "It got hot lately" : weak ? "The battery is weak" : slow ? "Speed needs a look" : "RAM " + ram.ToString("0") + "%"; return ram >= 85 || hot || weak || slow;
     }
 
     // ---- old files
@@ -602,7 +628,7 @@ public partial class HomeView
     // A box that was opened before: what was in it, without what is gone meanwhile.
     void OpenKnown(Tool t)
     {
-        clean = "Tool"; listed = null; tool = t; step = 0; more = 1; pageNumber++; picks.Clear(); found = boxes[t.Title].Where(c => c.Folder ? Directory.Exists(c.Path) : File.Exists(c.Path)).ToList(); Get<ScrollViewer>("Storage").ScrollToTop(); pageTitle.Text = t.Page; say(""); Get<Button>("PageBack").Visibility = Visibility.Visible; ShowFound();
+        clean = "Tool"; listed = null; tool = t; step = 0; more = 1; pageNumber++; picks.Clear(); found = boxes[t.Title] = Still(boxes[t.Title], t.Sets); Get<ScrollViewer>("Storage").ScrollToTop(); pageTitle.Text = t.Page; say(""); Get<Button>("PageBack").Visibility = Visibility.Visible; ShowFound();
     }
 
     public void Ends(Kit k)
@@ -648,12 +674,13 @@ public partial class HealthView
         if (!House.On) return; try { var apps = store(); Starters = await Task.Run(() => { var l = Probe.Startup(apps); AppIcons.Fill(l, apps); return l; }); Changed(); } catch { } // the page says what's wrong
     }
 
-    public void AskAll(List<StartupApp> l)
+    public void AskAll(List<StartupApp> l, bool on = false)
     {
-        ask("Turn off " + l.Count + " startup apps?", string.Join("\n", l.Take(12).Select(s => "•  " + s.Name)) + (l.Count > 12 ? "\n•  and " + (l.Count - 12) + " more" : "") + "\n\nThey no longer open when you sign in. They stay installed, and you can turn them on again here." + (l.Any(s => s.Name.Contains("OneDrive")) ? "\n\nOneDrive doesn't sync your files until you open it." : "") + (l.Any(s => s.ForAll) ? "\n\nSome start for everyone on this device, so Windows asks for your permission." : ""), "Turn them off", async delegate {
-            var done = await Task.Run(() => l.Where(s => Probe.Switch(s, false) == "").ToList()); foreach (var s in done) if (!Nap.Contains(s.Name)) Nap.Add(s.Name); Starting();
-            string t = Kit.Count(done.Count, "app no longer starts", "apps no longer start") + " with Windows." + (done.Count < l.Count ? " Windows didn't allow the rest." : ""); if (done.Count == 0) { say("Windows didn't allow it."); return; }
-            Offer.Make(t, "Undo", async delegate { await Task.Run(() => { foreach (var s in done) Probe.Switch(s, true); }); foreach (var s in done) Nap.Remove(s.Name); Starting(); say("They start with Windows again."); });
+        string names = string.Join("\n", l.Take(12).Select(s => "•  " + s.Name)) + (l.Count > 12 ? "\n•  and " + (l.Count - 12) + " more" : ""), all = l.Any(s => s.ForAll) ? "\n\nSome start for everyone on this device, so Windows asks for your permission." : "";
+        ask("Turn " + (on ? "on " : "off ") + l.Count + " startup apps?", names + (on ? "\n\nThey open when you sign in. Starting can take a little longer." : "\n\nThey no longer open when you sign in. They stay installed, and you can turn them on again here." + (l.Any(s => s.Name.Contains("OneDrive")) ? "\n\nOneDrive doesn't sync your files until you open it." : "")) + all, "Turn them " + (on ? "on" : "off"), async delegate {
+            var done = await Task.Run(() => l.Where(s => Probe.Switch(s, on) == "").ToList()); foreach (var s in done) { Nap.Remove(s.Name); if (!on) Nap.Add(s.Name); } Starting();
+            string t = (on ? Kit.Count(done.Count, "app starts", "apps start") : Kit.Count(done.Count, "app no longer starts", "apps no longer start")) + " with Windows." + (done.Count < l.Count ? " Windows didn't allow the rest." : ""); if (done.Count == 0) { say("Windows didn't allow it."); return; }
+            Offer.Make(t, "Undo", async delegate { await Task.Run(() => { foreach (var s in done) Probe.Switch(s, !on); }); foreach (var s in done) { Nap.Remove(s.Name); if (on) Nap.Add(s.Name); } Starting(); say(on ? "They no longer start with Windows." : "They start with Windows again."); });
         });
     }
 }
@@ -668,22 +695,15 @@ public partial class PagesView
     public static string PartName(string key) { return key == "check" ? "Protection" : key == "weak" ? "Weak spots" : key == "wifi" ? "Wi-Fi" : key == "extensions" ? "Extensions" : key == "uses" ? "Camera" : "Virus scan"; }
     void Title(string title, string note) { Get<TextBlock>("HeadTitle").Text = title; var n = Get<TextBlock>("HeadNote"); n.Text = note; n.Visibility = Visibility.Visible; }
 
-    // In Classic one row like the others, in House the two pictures.
     void StyleRow()
     {
-        Panel g; if (House.On) { g = (Panel)StylePick.Make(win, true, x => Choose(x)); box.Children.Add(g); }
-        else
-        {
-            g = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            foreach (string n in new[] { "Classic", "House" }) { bool house = n == "House"; var b = new RadioButton { Name = "Style" + n, GroupName = "Style", Content = n, Style = (Style)win.FindResource("Chip"), IsChecked = !house, Margin = new Thickness(6, 0, 0, 0) }; b.Checked += delegate { Choose(house); }; g.Children.Add(b); }
-            Row("\uE790", "Style", "Classic has cards and a menu. House has rooms, and a cat that cleans", g);
-        }
+        var g = (Panel)StylePick.Make(win, House.On, x => Choose(x)); box.Children.Add(g);
         styleNow = g.Children.OfType<RadioButton>().First(b => b.IsChecked == true);
     }
     public void FocusStyle() { if (styleNow != null) win.Dispatcher.BeginInvoke(DispatcherPriority.Input, new Action(delegate { styleNow.Focus(); })); }
 
     public List<Sure> Odds { get { return new[] { sure, added, uses, wifi, weak, one == null ? null : new List<Sure> { one } }.Where(l => l != null).SelectMany(l => l).Where(s => s.Level > 0).GroupBy(s => s.Title + "|" + s.Note).Select(g => g.First()).OrderByDescending(s => s.Level).ToList(); } }
-    public string Standing { get { int n = Odds.Count; return bad.Count > 0 ? Kit.Count(bad.Count, "dangerous file", "dangerous files") : n > 0 ? n + " to look at" : sure != null ? "Nothing odd found" : LastSafety == DateTime.MinValue ? "Not checked yet" : "Checked " + LastSafety.ToString("d MMM"); } }
+    public string Standing { get { int n = Odds.Count; return bad.Count > 0 ? Kit.Count(bad.Count, "dangerous file", "dangerous files") : n > 0 ? n + " to look at" : sure != null ? "Nothing odd" : LastSafety == DateTime.MinValue ? "Not checked yet" : "Checked " + LastSafety.ToString("d MMM"); } }
     public Dictionary<string, int> Levels()
     {
         var d = new Dictionary<string, int>(); foreach (var x in new[] { new { K = "check", L = sure }, new { K = "weak", L = weak }, new { K = "extensions", L = added }, new { K = "uses", L = uses }, new { K = "wifi", L = wifi } }) if (x.L != null) d[x.K] = Math.Max(0, x.L.Select(s => s.Level).DefaultIfEmpty(0).Max());
@@ -703,7 +723,7 @@ public partial class PagesView
     {
         var l = Odds; var levels = Levels(); string first = sure == null ? "Check the safety" : "Check again";
         show(bad.Count > 0 ? Kit.Count(bad.Count, "file looks", "files look") + " dangerous. Go in to see." : l.Count > 0 ? Kit.Count(l.Count, "thing needs", "things need") + " a look." : sure == null ? "Broom hasn't checked it since you opened it." : "Broom found nothing to worry about.", string.Join("|", l.Select(s => s.Title)) + string.Join("|", levels.Select(x => x.Key + x.Value)), k => {
-            Into(Get<StackPanel>("RoomRows"), delegate { foreach (var s in l.Take(3)) Shown(s); }); if (l.Count > 3) k.Fine("And " + (l.Count - 3) + " more in the Safety room.");
+            foreach (var s in l.Take(3)) k.Worry(s.Level, s.Title, delegate { go("Safety"); }); if (l.Count > 3) k.Fine("And " + (l.Count - 3) + " more in the Safety room.");
             k.Small("The six parts"); foreach (string x in new[] { "check", "weak", "wifi", "extensions", "uses", "virus" }) k.Fact(PartName(x), !levels.ContainsKey(x) ? "Not checked" : levels[x] == 0 ? "Looks fine" : "Needs a look"); }, first, delegate { AskSafety(); });
     }
 
@@ -742,23 +762,24 @@ public partial class PagesView
     {
         fresh = null; if (Get<RadioButton>("TabSafety").IsChecked != true) return; var ends = Get<StackPanel>("RoomEnds"); ends.Children.Clear(); var e = new Kit(win, ends); var k = new Kit(win, box); bool clam = Virus.Scanner != ""; string last = Prefs.Get("virusscan", ""), g = Guardian;
         Action<List<Sure>> list = delegate(List<Sure> l) {
-            foreach (string part in l.Select(s => s.Part).Distinct()) { if (part != "") Head(part); foreach (var s in l.Where(x => x.Part == part).Take(most)) Shown(s); }
+            foreach (string part in l.Select(s => s.Part).Distinct()) { if (part != "" && part != "Tracker help") Head(part); foreach (var s in l.Where(x => x.Part == part).Take(most)) Shown(s); }
             if (l.GroupBy(s => s.Part).Any(x => x.Count() > most)) k.Wide("Show more", delegate { most *= 3; Mine(); }); };
         Action found = delegate { if (one != null) Shown(one); foreach (var c in bad) Found(c); if (bad.Count > 0) k.Fine("A scanner can be wrong, mostly about small free programs. Before you remove an app, let your antivirus look at the file too: choose Show, then right-click it."); };
-        if (g == "" && newest == "trackers" && trackers != null) { Title("Tracker help", "The privacy setting in each browser. You choose there."); if (trackers.Count == 0) k.Fine("Broom found no browser it knows."); list(trackers); e.Wide("Back to Safety", delegate { Up(); }); }
+        if (At != "") { var l = Levels(); Title("Safety", "Looking at " + (At == "wifi" ? "Wi-Fi" : PartName(At).ToLowerInvariant()) + "."); foreach (string x in new[] { "check", "weak", "wifi", "extensions", "uses", "virus" }) k.Fact(PartName(x), x == At ? "Looking…" : !l.ContainsKey(x) ? "" : l[x] == 0 ? "Looks fine" : "Needs a look"); }
+        else if (g == "" && newest == "trackers" && trackers != null) { Title("Tracker help", "The privacy setting in each browser. You choose there."); if (trackers.Count == 0) k.Fine("Broom found no browser it knows."); list(trackers); e.Wide("Back to Safety", delegate { Up(); }); }
         else if (g != "")
         {
             var l = g == "check" ? sure : g == "weak" ? weak : g == "wifi" ? wifi : g == "extensions" ? added : g == "uses" ? uses : null;
             Title(g == "uses" ? "Camera and microphone" : PartName(g), g == "check" ? "How Windows protects itself, what starts by itself, and internet settings." : g == "weak" ? "Old apps, missing updates and unsafe settings." : g == "wifi" ? "If the network you're on is protected." : g == "extensions" ? "What each one can read and change." : g == "uses" ? "Which apps may use them, and the screen." : !clam ? "Needs ClamAV, a free virus scanner." : last == "" ? "Not scanned yet." : "Last scan: " + last + ".");
             if (g == "virus") { found(); k.Small("One file"); k.Fine("Before you open a download. Drop it anywhere on this window, or choose it."); k.Go("\uE8E5", "Choose a file", "", ChooseOne); } else if (l == null) k.Fine("Not checked yet. Broom only looks."); else if (l.Count == 0) k.Fine("Nothing found."); else list(l);
-            e.Wide(g == "virus" ? (clam ? "Scan for viruses" : "Get ClamAV") : l == null ? "Look now" : "Look again", delegate { if (g == "virus") AskVirus(); else if (g == "check") AskSafety(); else AskLook(g); }, true); e.Wide("All of Safety", delegate { Up(); });
+            e.Wide(g == "virus" ? (clam ? "Scan for viruses" : "Get ClamAV") : l == null ? "Look now" : "Look again", delegate { if (g == "virus") AskVirus(); else if (g == "check") AskSafety(); else AskLook(g); }, g == "virus" ? last == "" : l == null); e.Wide("All of Safety", delegate { Up(); });
         }
         else
         {
             var s = Over(clam, last); var odd = Odds; Title(s.Title, s.Level < 0 || s.Part != "" ? s.Note + "." : odd.Count == 0 ? s.Note + "." : "Here is what, and what helps."); if (bad.Count > 0 || one != null) found(); foreach (var x in odd.Where(x => x != one)) Shown(x);
             k.Small("More"); k.Go("\uE8E5", "Scan one file", "", ChooseOne); k.Go("\uE72E", "Tracker help", "", ShowTrackers); k.Go("\uEB95", "Check who made your apps", "", home.Companies); WeeklySafety();
             if (s.Part != "" && s.Part != "check") e.Wide(s.Part == "scan" ? (clam ? "Scan for viruses" : "Get ClamAV") : s.Part == "weak" ? "Look for weak spots" : s.Part == "wifi" ? "Check the Wi-Fi" : s.Part == "extensions" ? "Look at the extensions" : "Look at the camera", delegate { if (s.Part == "scan") AskVirus(); else AskLook(s.Part); }, true);
-            e.Wide(sure == null ? "Check the safety" : "Check it all again", delegate { AskSafety(); }, s.Part == "" || s.Part == "check");
+            e.Wide(sure == null ? "Check the safety" : "Check it all again", delegate { AskSafety(); }, sure == null && (s.Part == "" || s.Part == "check"));
         }
         Changed();
     }

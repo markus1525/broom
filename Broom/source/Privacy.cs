@@ -243,18 +243,6 @@ public partial class PagesView
         try { Process.Start(new ProcessStartInfo(b.Exe, b.Page) { UseShellExecute = true }); say(b.Name + " is open. If you see another page, " + (copied ? "paste the address that Broom copied" : "type " + b.Page) + " in its address bar and press Enter."); } catch { say("Windows couldn't open " + b.Name + ". Open it yourself, and type " + b.Page + " in its address bar."); }
     }
 
-    // The newest result comes first on the page.
-    void Listed()
-    {
-        fresh = null; var parts = new[] { Safe.Guarding, Safe.Starting, Safe.Net };
-        foreach (var l in new[] { new { Name = "check", All = sure }, new { Name = "weak", All = weak }, new { Name = "wifi", All = wifi }, new { Name = "extensions", All = added }, new { Name = "trackers", All = trackers }, new { Name = "uses", All = uses } }.Where(x => x.All != null).OrderBy(x => x.Name == newest ? 0 : 1))
-            foreach (string part in l.Name == "check" ? parts : l.All.Select(s => s.Part).Distinct())
-            {
-                var rows = l.All.Where(x => x.Part == part).ToList(); if (rows.Count > 0) Head(part); if (fresh == null && rows.Count > 0) fresh = box.Children[box.Children.Count - 1]; foreach (var s in rows.Take(most)) Shown(s); if (rows.Count <= most) continue;
-                var more = Small("Show more (" + (rows.Count - most) + " left)", "Show more: " + part, delegate { most *= 3; Mine(); }); more.HorizontalAlignment = System.Windows.HorizontalAlignment.Left; more.Margin = new System.Windows.Thickness(0, 4, 0, 8); box.Children.Add(more);
-            }
-    }
-
     void AskLook(string what)
     {
         if (!Free()) return; bool web = what == "extensions";

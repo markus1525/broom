@@ -28,6 +28,7 @@ Adding `-Test` makes a copy for testing that only sees made-up files in a `test-
 | `Health.cs`, `RamLog.cs` | Health and Startup pages, RAM this week |
 | `Makers.cs`, `Updates.cs` | App companies, app updates |
 | `Safe.cs`, `Privacy.cs`, `One.cs`, `Weak.cs` | Safety: the check and ClamAV, extensions and camera, one file, weak spots with Wi-Fi and trackers |
+| `Classic.cs` | Storage, Startup and Safety as they look in Classic |
 | `House.cs`, `Rooms.cs` | The style House: the drawings, and the rooms with their panels |
 | `Once.cs` | One yes for the steps that need an administrator |
 | `Notices.cs`, `Pages.cs` | Notifications and the daily look, the smaller pages |
@@ -65,7 +66,7 @@ Adding `-Test` makes a copy for testing that only sees made-up files in a `test-
 
 - Nothing is read before the user agrees on the first start (`Welcome.cs`). If Broom starts reading or changing something new, add it to that text and to the README
 - A notice before every check or cleaning says what it affects
-- Nothing is ticked for the user
+- The user's own files are never ticked for them. Old files that are safe to clean are ticked after a scan, but never the Recycle Bin
 - Never delete browser passwords, history or cookies
 - The user's own files only go to the Recycle Bin, and one of each set of copies always stays
 - Keep the warning before removing drivers, tools of PC makers, graphics and cooling apps, virus scanners, parts of Windows and everyday apps
@@ -74,7 +75,7 @@ Adding `-Test` makes a copy for testing that only sees made-up files in a `test-
 ## Not tested yet
 
 - [ ] Removing a real app
-- [ ] Version 2.4 on a real PC, above all the style House. It was tested on Windows Server 2022 and 2025
+- [ ] Version 2.5 on a real PC, above all the style House. It was tested on Windows Server 2022 and 2025
 - [ ] Any version since 2.0 on a laptop, and on Windows 11
 - [ ] Broom for Mac on a Mac with an Intel chip
 - [ ] The virus scan on a real device. It worked with the real ClamAV on Windows Server

@@ -293,8 +293,8 @@ public static class Overview
     public static Sure Of(int dangerous, IEnumerable<Sure> all, bool check, string last, string scan, bool clam, ICollection<string> done)
     {
         var odd = all.Where(x => x != null && x.Level > 0).GroupBy(x => x.Title + "|" + x.Note).Select(g => g.First()).ToList(); /* the safety check and the weak spots share some */ const string soFar = "Nothing to worry about so far";
-        if (dangerous > 0) return new Sure { Level = 2, Title = dangerous == 1 ? "1 file looks dangerous" : dangerous + " files look dangerous", Note = "Next: don't open what the scan found. It's listed further down" };
-        if (odd.Count > 0) return new Sure { Level = odd.Max(x => x.Level), Title = odd.Count == 1 ? "1 thing needs a look" : odd.Count + " things need a look", Note = "Next: read the coloured lines further down" };
+        if (dangerous > 0) return new Sure { Level = 2, Title = dangerous == 1 ? "1 file looks dangerous" : dangerous + " files look dangerous", Note = "Next: don't open what the scan found. It's listed below" };
+        if (odd.Count > 0) return new Sure { Level = odd.Max(x => x.Level), Title = odd.Count == 1 ? "1 thing needs a look" : odd.Count + " things need a look", Note = "Next: start with the cards below" };
         if (scan == Found) return new Sure { Level = 1, Title = "The last virus scan found something", Note = "Next: scan again to see if it's still there", Part = "scan" };
         if (!check) return new Sure { Title = last == "" ? "Not checked yet" : "Last checked on " + last, Note = "Next: start the safety check. It only looks", Part = "check" };
         if (scan != Fine) return new Sure { Level = 0, Title = soFar, Note = !clam ? "Next: get ClamAV, a free scanner, to look for viruses" : scan == Old ? "Next: scan for viruses again. The last scan is over a month old" : "Next: scan for viruses", Part = "scan" };
@@ -310,14 +310,6 @@ public partial class PagesView
     {
         return Overview.Of(bad.Count, new[] { sure, weak, wifi, added, uses }.Where(l => l != null).SelectMany(l => l).Concat(new[] { one }), sure != null, LastSafety == DateTime.MinValue ? "" : LastSafety.ToString("d MMM yyyy"), Overview.LastScan(last, DateTime.Now), clam, Done());
     }
-    void Status(bool can, bool clam, string last)
-    {
-        var s = Over(clam, last);
-        Button next = s.Part == "" ? null : Small(s.Part == "check" || s.Part == "wifi" ? "Check" : s.Part != "scan" ? "Look" : clam ? "Scan" : "Get it", s.Note, delegate { if (s.Part == "check") AskSafety(); else if (s.Part == "scan") AskVirus(); else AskLook(s.Part); }); if (next != null) next.IsEnabled = can;
-        var pic = Round(s.Level < 0 ? "\uEA18" : Colours.Sign(s.Level)); if (s.Level >= 0) { Colours.Paint((TextBlock)pic.Child, Colours.Of(s.Level)); pic.SetResourceReference(Border.BorderBrushProperty, Colours.Of(s.Level) + "Edge"); }
-        Top(pic, s.Title, s.Note, next);
-    }
-
     const string Getting = "Getting ClamAV…"; List<Sure> sure; List<Choice> bad = new List<Choice>(); string working = ""; double workAt; ProgressBar workBar; TextBlock workText;
 
     // Runs something long for this page. Its bar is there again after a look at another page.
@@ -335,29 +327,7 @@ public partial class PagesView
 
     void SafetyPage()
     {
-        workBar = null; if (House.On) { HouseSafety(); return; } bool can = working == "", clam = Virus.Scanner != ""; int needs = sure == null ? 0 : sure.Count(x => x.Level > 0); string last = Prefs.Get("virusscan", "");
-        Status(can, clam, last);
-        var look = Small(sure == null ? "Check" : "Check again", "Start the safety check", delegate { AskSafety(); }); look.IsEnabled = can;
-        Row("\uEA18", "Safety check", sure == null ? "Gaps in the protection, odd startup apps and changed settings" : needs == 0 ? "Nothing to worry about" : needs == 1 ? "1 thing needs a look. See below" : needs + " things need a look. See below", look, true);
-        var spots = Small(weak == null ? "Look" : "Look again", "Look for weak spots", delegate { AskLook("weak"); }); spots.IsEnabled = can; Row("\uE785", "Weak spots", "Old apps, missing updates and unsafe settings", spots, true);
-        var scan = Small(clam ? "Scan" : "Get it", clam ? "Scan for viruses" : "Get ClamAV", AskVirus); scan.IsEnabled = can;
-        Row("\uEBE8", "Virus scan", !clam ? "Needs ClamAV, a free virus scanner" : last == "" ? "Not done yet" : last, scan, true);
-        OnePart();
-        var net = Small(wifi == null ? "Check" : "Check again", "Check the Wi-Fi", delegate { AskLook("wifi"); }); net.IsEnabled = can; Row("\uE701", "Wi-Fi check", "Warns you if the network is badly protected", net, true);
-        var ext = Small(added == null ? "Look" : "Look again", "Look at browser extensions", delegate { AskLook("extensions"); }); ext.IsEnabled = can; Row("\uEA86", "Browser extensions", "What each one can read and change", ext, true);
-        var track = Small("Show", "Show the privacy setting of each browser", ShowTrackers); track.IsEnabled = can; Row("\uE72E", "Tracker help", "Opens the right privacy setting in each browser", track, true);
-        var who = Small(uses == null ? "Look" : "Look again", "Look at camera, microphone and screen", delegate { AskLook("uses"); }); who.IsEnabled = can; Row("\uE722", "Camera, microphone and screen", "Which apps may use them", who, true);
-        Row("\uEB95", "App companies", "Finds apps that were changed, or that don't say who made them", Small("Check", "Check the companies of your apps", home.Companies), true);
-        WeeklySafety();
-        if (!can)
-        {
-            var d = new DockPanel(); var stop = Small("Stop", "Stop: " + working, delegate { Virus.Stop(); say("Stopping…"); }); DockPanel.SetDock(stop, Dock.Right); if (working != Getting) d.Children.Add(stop); // winget's own window has the say there
-            var sp = new StackPanel { VerticalAlignment = VerticalAlignment.Center }; workText = new TextBlock { Name = "SafetyWork", FontWeight = FontWeights.SemiBold, FontSize = 14 }; workBar = new ProgressBar { Margin = new Thickness(0, 8, 0, 2) }; AutomationProperties.SetName(workBar, working); sp.Children.Add(workText); sp.Children.Add(workBar); d.Children.Add(sp);
-            box.Children.Add(new Border { Style = (Style)win.FindResource("Card"), Child = d }); Bar();
-        }
-        if (bad.Count > 0) { Head("What the scan found"); foreach (var c in bad) Found(c); var maybe = Note("A scanner can be wrong, mostly about small free programs. Before you remove an app, let your antivirus look at the file too: choose Show, then right-click it."); maybe.Margin = new Thickness(0, 4, 12, 4); box.Children.Add(maybe); }
-        Listed();
-        var foot = Note("Broom only looks when you ask. It doesn't replace the antivirus on this device, which watches all the time."); foot.Margin = new Thickness(0, 8, 12, 8); box.Children.Add(foot);
+        workBar = null; if (House.On) HouseSafety(); else ClassicSafety();
     }
 
     void Result(ImageSource icon, string app, string title, string note, int level, params Button[] right)
@@ -377,19 +347,16 @@ public partial class PagesView
 
     void Shown(Sure s)
     {
-        Result(s.Icon, s.App, s.Title, s.Note, s.Level, s.Page != "" ? Small(s.Page == "Mine" ? "Apps" : "App updates", (s.Page == "Mine" ? "Find on the page Apps: " : "App updates: ") + s.Title, delegate { if (s.Page == "Mine") Get<TextBox>("Search").Text = s.App; go(s.Page); }) : null, s.Start ? Small("Startup", "Startup apps: " + s.Title, delegate { go("Start"); }) : null, s.From != null ? Small(s.Part == Trackers && !s.From.Page.StartsWith("about:") ? "Copy and open" : "Open", (s.Part == Trackers ? "Open the privacy setting of " : "Open the extensions of ") + s.From.Name, delegate { OpenBrowser(s.From); }) : null, s.Open != "" ? Small("Open", "Open in Windows: " + (s.App == "" && s.Level < 0 ? s.Part : s.Title), delegate { Open(s.Open); }) : null, s.File != "" ? ShowFile(s.File, s.Title) : null);
+        Result(s.Icon, s.App, s.Title, s.Note, s.Level, Helps(s));
     }
 
-    void AskSafety(string title = "Start a safety check?")
+    // What helps with one result: a page of Broom, the browser, a setting or the file.
+    Button[] Helps(Sure s)
     {
-        if (!Free()) return; if (House.On) { AskGuards(title); return; }
-        ask(title, "Broom looks at:\n•  the protection that's built into Windows\n•  what starts by itself\n•  internet settings that viruses like to change\n\nIt only looks. Nothing is changed, and nothing leaves the device.", "Start check", async delegate {
-            if (!Free()) return; go("Safety"); Virus.Begin(); var apps = home.Known(); var began = DateTime.Now; string failed = ""; bool stopped = false;
-            try { sure = await Work("Checking the safety…", t => Safe.Check(apps, x => { Virus.Go(); t(x); })); } catch (OperationCanceledException) { stopped = true; } catch (Exception e) { failed = e.Message; } if (!stopped && failed == "") { newest = "check"; SafetyDone(); }
-            int n = sure == null ? 0 : sure.Count(x => x.Level > 0); Mine(); if (stopped) { say("Stopped. Nothing was changed."); return; } if (failed != "") { say("Broom couldn't check everything. Windows said: " + failed); return; }
-            string text = n == 0 ? "Broom found nothing to worry about." : n == 1 ? "1 thing needs a look." : n + " things need a look."; home.Line("Safety", n == 0 ? "Nothing to worry about" : n + " to look at"); say(text); Finished("The safety check is done", text, began, "Safety");
-        });
+        return new[] { s.Page != "" ? Small(s.Page == "Mine" ? "Apps" : "App updates", (s.Page == "Mine" ? "Find on the page Apps: " : "App updates: ") + s.Title, delegate { if (s.Page == "Mine") Get<TextBox>("Search").Text = s.App; go(s.Page); }) : null, s.Start ? Small("Startup", "Startup apps: " + s.Title, delegate { go("Start"); }) : null, s.From != null ? Small(s.Part == Trackers && !s.From.Page.StartsWith("about:") ? "Copy and open" : "Open", (s.Part == Trackers ? "Open the privacy setting of " : "Open the extensions of ") + s.From.Name, delegate { OpenBrowser(s.From); }) : null, s.Open != "" ? Small("Open", "Open in Windows: " + (s.App == "" && s.Level < 0 ? s.Part : s.Title), delegate { Open(s.Open); }) : null, s.File != "" ? ShowFile(s.File, s.Title) : null }.Where(b => b != null).ToArray();
     }
+
+    void AskSafety(string title = "Start a safety check?") { if (Free()) AskGuards(title); }
 
     void AskVirus()
     {

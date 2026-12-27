@@ -235,7 +235,9 @@ public partial class HomeView
     {
         if (!AutoOn() || (DateTime.Now - LastClean()).TotalDays < 7) return false;
         ask("Time for the weekly cleaning", "Broom looks for old temporary files, crash reports and browser caches.\n\nIt only looks. Nothing is removed before you say yes.",
-            "Scan now", delegate { Start("Storage", delegate { Confirm(last.Junk.Where(j => j.Safe && j.Blocked == "").ToList()); }); }); return true;
+            "Scan now", delegate { Start("Storage", delegate {
+                var can = last.Junk.Where(j => j.Safe && j.Blocked == "").ToList(); if (can.Count > 0) { Confirm(can); return; } // nothing there counts as done, or it would ask again at every start
+                if (last.Junk.Any(j => j.Safe)) say("Close your browsers first, then scan again."); else { SaveAuto(true, DateTime.Now); say("There's nothing to clean this week."); } }); }); return true;
     }
 
     // "quiet" is the second scan after a cleaning: it stays in the background and leaves the user where they are.
@@ -257,9 +259,9 @@ public partial class HomeView
             got = await Task.Run(() => Look(apps, calm, p => { if (cancel) throw new OperationCanceledException(); tell.Report(p); })); }
         catch (OperationCanceledException) { stopped = true; }
         catch (Exception e) { failed = e.Message; }
-        busy = false; if (got != null) last = got; rows.IsEnabled = true; Seen(null, show); Running(""); pageBar.Visibility = Visibility.Collapsed; if (show) scene.End(); if (House.On) { Checking = false; if (got != null) { chosen.Clear(); foreach (var j in got.Junk.Where(x => x.Safe && x.Blocked == "")) chosen.Add(j.Name); } }
+        busy = false; if (got != null) last = got; rows.IsEnabled = true; Seen(null, show); Running(""); pageBar.Visibility = Visibility.Collapsed; if (show) scene.End(); if (House.On) Checking = false; if (got != null) { if (Slices != null) foreach (var s in Slices) if (s.Colour == "Use6") s.Bytes = got.Junk.Where(j => j.Bin).Sum(j => j.Bytes); chosen.Clear(); foreach (var j in got.Junk.Where(x => x.Safe && x.Blocked == "")) chosen.Add(j.Name); }
         if (clean == "Storage" && got == null) Storage(); // takes the half-finished percentage away
-        if (stopped) { Picture(false); say("Stopped. Nothing was changed."); return; }
+        if (stopped) { if (!quiet) { Picture(false); say("Stopped. Nothing was changed."); } return; } // quiet: it comes after a cleaning, and that is done
         if (failed != "") { Failed = "Windows said: " + failed; Picture(false); title.Text = "The check didn't finish"; note.Text = pageNote.Text = "Windows said: " + failed; return; }
         Summary(); homeBar.Visibility = Visibility.Hidden; checkTitle.Text = title.Text; checkNote.Text = needs > 0 ? "Choose a marked one below to see what helps" : "Choose one below to see more"; Get<Button>("CheckStop").Content = "Done"; foreach (var r in results.Values) r.IsEnabled = true;
         if (clean == "Storage") { var pane = Get<ScrollViewer>("Storage"); double at = pane.VerticalOffset; Storage(); if (quiet) pane.ScrollToVerticalOffset(at); }
@@ -401,9 +403,9 @@ public partial class HomeView
         if (cpu >= 85) l.Add(new Finding { Symbol = "\uE9D9", Title = "The processor is very busy (" + cpu.ToString("0") + "%)", Note = "Everything waits its turn now. Give it a few minutes, then check again.", Bad = true });
         else if (Busy(25).Count == 0) l.Add(new Finding { Symbol = "\uE9D9", Title = "The processor is fine (" + cpu.ToString("0") + "% busy)", Note = "No app is holding it up. Short jumps are normal, such as when an app opens.", Fact = true });
         if (s.Days >= 7) l.Add(new Finding { Symbol = "\uE72C", Title = "It hasn't been restarted for " + s.Days + " days", Note = "A restart clears out what piled up. Choose Restart, not Shut down.", Bad = true });
-        if (s.FreePct < 15) l.Add(new Finding { Symbol = "\uEDA2", Title = "Storage is nearly full", Note = "Windows needs some free space", Button = "Clean up", Bad = true, Serious = s.FreeLevel == 2, Go = GoStorage });
+        if (s.FreePct < 15) l.Add(new Finding { Symbol = "\uEDA2", Title = s.FreeLevel == 2 ? "Storage is nearly full" : "Storage is getting full", Note = "Windows needs some free space", Button = "Clean up", Bad = true, Serious = s.FreeLevel == 2, Go = GoStorage });
         if (s.Mode == "Best power efficiency") l.Add(Link("\uE945", "Power mode saves energy", ThisPc.Desktop ? "Quieter, but apps run a bit slower. Choose Balanced for more speed." : "Quieter and longer battery, but apps run a bit slower. Choose Balanced for more speed.", "Change", "ms-settings:powersleep", false));
-        l.Add(new Finding { Symbol = "\uE768", Title = s.StartOn + " apps start with Windows", Note = "They open by themselves and use some RAM all day. Turn off the ones you don't need right away.", Button = "Change", Go = delegate { go("Start"); } });
+        l.Add(new Finding { Symbol = "\uE768", Title = Count(s.StartOn, "app starts", "apps start") + " with Windows", Note = "They open by themselves and use some RAM all day. Turn off what you don't need right away.", Button = "Change", Go = delegate { go("Start"); } });
         return l.OrderByDescending(f => f.Level).ToList();
     }
 
@@ -463,8 +465,7 @@ public partial class HomeView
     void Storage()
     {
         clean = "Storage"; listed = null; pageNumber++; found = new List<Choice>(); picks.Clear(); Bar(here); Get<ScrollViewer>("Storage").ScrollToTop(); rows.Children.Clear(); Get<Button>("PageBack").Visibility = Visibility.Collapsed;
-        pageTitle.Text = "Storage"; pageNote.Text = "How full it is, and what can go"; if (House.On) { pageTitle.Text = "Old files"; pageNote.Text = "What apps and Windows leave behind"; }
-        ShowStorage(); Changed();
+        pageTitle.Text = "Storage"; pageNote.Text = "How full it is, and what can go"; if (House.On) { pageTitle.Text = "Old files"; pageNote.Text = "What apps and Windows leave behind"; ShowStorage(); } else ClassicStorage(); Changed();
     }
     UIElement Row(Finding f)
     {
@@ -503,7 +504,7 @@ public partial class HomeView
 
     Button Big(string text) { return new Button { Content = text, Style = (Style)win.FindResource("Primary"), HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 16, 0, 12) }; }
 
-    void ShowStorage()
+    void ShowStorage() // the panel of the Storage room in House. Classic has its own page, see Classic.cs
     {
         var boxes = new List<CheckBox>(); var clean = Big("Clean ticked"); var easy = new Button { Style = (Style)win.FindResource("Small"), Margin = new Thickness(0, 0, 10, 0) }; Func<List<CheckBox>> safe = delegate { return boxes.Where(b => b.IsEnabled && ((Junk)b.Tag).Safe).ToList(); };
         RoutedEventHandler count = delegate {
@@ -512,8 +513,8 @@ public partial class HomeView
             var s = safe(); easy.Visibility = s.Count > 1 ? Visibility.Visible : Visibility.Collapsed; easy.Content = s.All(b => b.IsChecked == true) ? "Untick" : "Tick the safe ones";
         };
         var disk = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory)); double left = 100.0 * disk.AvailableFreeSpace / disk.TotalSize; bool low = left < 15;
-        if (low || !House.On) rows.Children.Add(Row(new Finding { Symbol = low ? "\uE7BA" : "\uE73E", Title = low ? "Storage is nearly full (" + left.ToString("0") + "% free)" : "There is enough free space (" + left.ToString("0") + "%)", Bad = low, Serious = left < 5, Fact = true,
-            Note = Folders.Text(disk.AvailableFreeSpace) + " of " + Folders.Text(disk.TotalSize) + " is free. " + (low ? "Windows can get slow and updates may fail. Clean up below, then look at your big files." : "Below 15%, Windows can get slow and updates may fail. " + (left >= 30 ? "Cleaning is optional." : "")) }));
+        if (low) rows.Children.Add(Row(new Finding { Symbol = "\uE7BA", Title = "Storage is " + (left < 5 ? "nearly" : "getting") + " full (" + left.ToString("0") + "% free)", Bad = true, Serious = left < 5, Fact = true,
+            Note = Folders.Text(disk.AvailableFreeSpace) + " of " + Folders.Text(disk.TotalSize) + " is free. " + "Windows can get slow and updates may fail. Clean up below, then look at your big files." }));
         var head = new DockPanel { Margin = new Thickness(0, 14, 12, 10) }; var scan = new Button { Content = last == null ? "Scan" : "Scan again", Style = (Style)win.FindResource(last == null ? "Primary" : "Small"), FontSize = 14 }; AutomationProperties.SetName(scan, "Scan for temporary files"); scan.Click += delegate { AskScan("Storage"); };
         easy.Visibility = Visibility.Collapsed; easy.Click += delegate { var s = safe(); bool on = !s.All(b => b.IsChecked == true); foreach (var b in s) b.IsChecked = on; };
         DockPanel.SetDock(scan, Dock.Right); head.Children.Add(scan); DockPanel.SetDock(easy, Dock.Right); head.Children.Add(easy); head.Children.Add(Words("Left behind by apps and Windows", last == null ? "Scan to see how much" : "Scanned at " + scanned, false)); ((TextBlock)((StackPanel)head.Children[2]).Children[0]).Style = (Style)win.FindResource("CardTitle"); rows.Children.Add(head);
@@ -522,14 +523,13 @@ public partial class HomeView
         else { rows.Children.Add(clean); count(null, null); }
         clean.Click += delegate { Confirm(boxes.Where(b => b.IsChecked == true).Select(b => (Junk)b.Tag).ToList()); };
 
-        if (House.On) { rows.Children.Add(Heading("More", 24)); rows.Children.Add(Row(new Finding { Symbol = "\uEB05", Title = "What fills this device", Note = "All in one picture", Button = "Look", Whole = true, Go = AskUse })); } else ToolRows(); // in House every tool is a box in the picture
+        rows.Children.Add(Heading("More", 24)); rows.Children.Add(Row(new Finding { Symbol = "\uEB05", Title = "What fills this device", Note = "All in one picture", Button = "Look", Whole = true, Go = AskUse })); // every tool is a box in the picture
         browsers = Heading("Browsers and more", 24); rows.Children.Add(browsers);
         foreach (var x in new[] { new[] { "Chrome", "chrome.exe" }, new[] { "Edge", "msedge.exe" }, new[] { "Brave", "brave.exe" } })
         {
             string browser = x[0], program = x[1];
             if (ProgramPath(program) == "") continue;
-            rows.Children.Add(Row(new Finding { App = browser, Icon = Browser(browser), Title = browser + " history and cookies", Note = "You choose in " + browser + " itself", Button = "Open " + browser, Whole = true, Go = delegate {
-                ask("Open " + browser + "?", "In " + browser + ", press Ctrl + Shift + Delete. Its own page opens, and you tick what should go.\n\nDeleting history: the address bar forgets those sites.\n\nDeleting cookies: you're signed out of websites.\n\nDeleting passwords: you may lose access to an account if you don't have its password somewhere else.\n\nIf " + browser + " syncs with an account, this can also delete them on your other devices.", "Open " + browser, delegate { Open(program); }); } }));
+            rows.Children.Add(Row(new Finding { App = browser, Icon = Browser(browser), Title = browser + " history and cookies", Note = "You choose in " + browser + " itself", Button = "Open " + browser, Whole = true, Go = delegate { AskBrowser(browser, program); } }));
         }
         rows.Children.Add(Row(new Finding { Symbol = "\uE71D", Title = "See the biggest apps", Note = "", Button = "Open", Whole = true, Go = biggest }));
         rows.Children.Add(Row(Link("\uE770", "Windows' own cleanup", "", "Open", "ms-settings:storagerecommendations", false)));
@@ -538,6 +538,11 @@ public partial class HomeView
         AutomationProperties.SetName(auto, "Weekly reminder");
         auto.Checked += delegate { SaveAuto(true, LastClean()); States(); }; auto.Unchecked += delegate { SaveAuto(false, LastClean()); States(); };
         rows.Children.Add(Card(auto));
+    }
+
+    void AskBrowser(string browser, string program)
+    {
+        ask("Open " + browser + "?", "In " + browser + ", press Ctrl + Shift + Delete. Its own page opens, and you tick what should go.\n\nDeleting history: the address bar forgets those sites.\n\nDeleting cookies: you're signed out of websites.\n\nDeleting passwords: you may lose access to an account if you don't have its password somewhere else.\n\nIf " + browser + " syncs with an account, this can also delete them on your other devices.", "Open " + browser, delegate { Open(program); });
     }
 
     // The notice before every cleaning: what goes, and what changes because of it.

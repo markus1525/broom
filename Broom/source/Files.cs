@@ -431,11 +431,31 @@ public static class Personal
 
     // ---- what fills the storage
 
+    static string Colour(string name) { return In(Photos, name) ? "Use3" : In(Videos, name) ? "Use2" : In(Documents, name) ? "Use4" : "Use5"; }
+
+    // One colour of the picture, with the same numbers. Only the biggest: nobody goes through ten thousand rows.
+    public static List<Choice> Kind(List<string> roots, string colour, string drive, Action<double> tell)
+    {
+        var all = Walk(roots.Where(r => r.StartsWith(drive, StringComparison.OrdinalIgnoreCase)).ToList(), f => Colour(f.Name) == colour, tell, 100).OrderByDescending(f => f.Length).ToList(); string name = all.Count > 300 ? "The 300 biggest" : "Biggest first";
+        return all.Take(300).Select(f => Make(f, name, Where(f))).ToList();
+    }
+
+    // The picture after these files went to the Recycle Bin. A folder can hold every kind, so then only a new look is right: null.
+    public static List<Slice> Less(List<Slice> l, List<Choice> gone, string drive)
+    {
+        if (l == null || gone.Any(c => c.Folder && !c.Empty)) return null;
+        foreach (var c in gone.Where(x => !x.Folder && x.Path.StartsWith(drive, StringComparison.OrdinalIgnoreCase)))
+        {
+            string colour = Colour(Path.GetFileName(c.Path)); foreach (var s in l) if (s.Colour == colour) s.Bytes = Math.Max(0, s.Bytes - c.Bytes); else if (s.Colour == "Use6") s.Bytes += c.Bytes;
+        }
+        return l;
+    }
+
     public static List<Slice> Use(List<string> roots, List<AppItem> apps, long bin, long usedBytes, string drive, Action<double> tell)
     {
         long photos = 0, videos = 0, docs = 0, other = 0, installed = 0;
         Walk(roots.Where(r => r.StartsWith(drive, StringComparison.OrdinalIgnoreCase)).ToList(), f => {
-            if (In(Photos, f.Name)) photos += f.Length; else if (In(Videos, f.Name)) videos += f.Length; else if (In(Documents, f.Name)) docs += f.Length; else other += f.Length; return false; }, tell, 70);
+            switch (Colour(f.Name)) { case "Use3": photos += f.Length; break; case "Use2": videos += f.Length; break; case "Use4": docs += f.Length; break; default: other += f.Length; break; } return false; }, tell, 70);
         for (int i = 0; i < apps.Count; i++) { tell(70 + 30.0 * i / apps.Count); installed += 1024 * (apps[i].SizeKb > 0 ? apps[i].SizeKb : Catalog.Measure(apps[i])); }
         tell(100); bin = Math.Max(0, bin);
         long mine = photos + videos + docs + other + bin; installed = Math.Min(installed, Math.Max(0, usedBytes - mine)); // the sizes apps report are only about right

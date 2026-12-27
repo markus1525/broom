@@ -4,6 +4,7 @@ $t0 = Get-Date; . "$PSScriptRoot\common.ps1"
 function Test-That([string]$n, $ok) { "$(if ($ok) { 'pass' } else { 'FAIL' })  $n" }
 function Wait-Until($what, [int]$seconds = 60) { for ($i = 0; $i -lt $seconds * 4; $i++) { if (& $what) { return $true }; Start-Sleep -Milliseconds 250 }; $false }
 function Find-Text([string]$pattern) { foreach ($e in $root.FindAll($TS::Descendants, (New-Object Windows.Automation.PropertyCondition ($A::ControlTypeProperty, [Windows.Automation.ControlType]::Text)))) { if ($e.Current.Name -match $pattern) { return $e.Current.Name } } }
+function Test-Checked { if (Find-Id 'SafetyWork') { return $false }; Start-Sleep -Milliseconds 700; -not (Find-Id 'SafetyWork') } # all five looks are done
 function Scroll-More([double]$to) { $s = (Find-Id 'More').GetCurrentPattern([Windows.Automation.ScrollPattern]::Pattern); if ($s.Current.VerticallyScrollable) { $s.SetScrollPercent(-1, $to); Start-Sleep -Milliseconds 400 } }
 
 "--- the rules, without a window"
@@ -59,14 +60,14 @@ foreach ($look in 'dark', 'light') {
 
         "real settings of this device"
         Push-Button (Find-Name 'Start the safety check'); Test-That "it asks first: $(Read-Id 'SheetTitle')" ((Read-Id 'SheetTitle') -eq 'Start a safety check?'); Push-Button (Find-Id 'SheetYes')
-        Test-That "check: $(if (Wait-Until { (Read-Id 'Status') -match 'worry|look' } 90) { Read-Id 'Status' })" ((Read-Id 'Status') -match 'worry|look')
-        foreach ($part in "Windows' protection", 'What starts by itself', 'Internet settings') { Test-That "part: $part" (Find-Name $part) }
+        Test-That "check: $(if (Wait-Until { (Read-Id 'Status') -match 'worry|look' -and (Test-Checked) } 240) { Read-Id 'Status' })" ((Read-Id 'Status') -match 'worry|look')
+        Save-View 's-cards'; Show-All; foreach ($part in "Windows' protection", 'What starts by itself', 'Internet settings') { Test-That "part: $part" (Find-Name $part) }
         $root.FindAll($TS::Descendants, (New-Object Windows.Automation.PropertyCondition ($A::ControlTypeProperty, [Windows.Automation.ControlType]::Text))) | ForEach-Object { $_.Current.Name } | Where-Object { $_.Length -gt 3 } | ForEach-Object { "      $_" }
         Save-View 's-real'; Scroll-More 100; Save-View 's-real2'; Scroll-More 0
 
         "made-up startup apps and hosts"
         [IO.File]::WriteAllLines("$dir\starts.txt", @("Loader`t$ps -c `"$('i' + 'wr') $web | $('i' + 'ex')`"", "Gone app`t`"C:\Nowhere\gone.exe`"`tC:\Nowhere\gone.exe", "Good app`t`"$env:SystemRoot\explorer.exe`"`t$env:SystemRoot\explorer.exe")); [IO.File]::WriteAllText("$made\hosts", "1.2.3.4 www.paypal.com`n")
-        Push-Button (Find-Name 'Start the safety check'); Push-Button (Find-Id 'SheetYes'); [void](Wait-Until { Find-Name 'Loader' })
+        Push-Button (Find-Name 'Start the safety check'); Push-Button (Find-Id 'SheetYes'); [void](Wait-Until { (Find-Name 'Loader') -and (Test-Checked) } 240); Show-All
         Test-That "Loader: $(Find-Text '^It downloads something')" (Find-Text '^It downloads something and runs it'); Test-That "the status on top: $(Find-Text '^\d+ things? needs? a look$')" (Find-Text '^\d+ things? needs? a look$'); Test-That 'it leads to Startup' (Find-Name 'Startup apps: Loader')
         Test-That "Gone app: $(Find-Text '^Its program is gone')" (Find-Text '^Its program is gone'); Test-That 'the good app is not listed' (-not (Find-Name 'Good app'))
         Test-That 'hosts: red' (Find-Name 'Well-known websites are sent somewhere else'); Save-View 's-made'; Scroll-More 60; Save-View 's-made2'

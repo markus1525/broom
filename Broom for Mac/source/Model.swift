@@ -17,15 +17,17 @@ struct Ask {
 }
 
 // The tools that look through the user's own files.
-enum Tool: String, CaseIterable, Identifiable {
-    case downloads, copies, shots, similar, big, empty
+enum Tool: String, Identifiable {
+    case downloads, copies, shots, similar, big, empty, videos, photos, documents, music
+    static let allCases: [Tool] = [.downloads, .copies, .shots, .similar, .big, .empty]
+    static let kinds: [Tool] = [.videos, .photos, .documents, .music] // the files behind a colour in the bar of Storage, in the order of its colours
     var id: String { rawValue }
-    var name: String { ["Downloads", "Duplicate files", "Screenshots", "Similar photos", "Big files", "Empty folders"][index] }
-    var short: String { ["Old files", "One always stays", "Oldest first", "Almost the same", "You choose the size", "Just tidying"][index] }
-    var sign: String { ["arrow.down.to.line", "doc.on.doc", "camera.viewfinder", "photo", "doc", "folder"][index] }
-    var index: Int { Self.allCases.firstIndex(of: self)! }
-    var words: String { ["installer dmg zip old", "copies same twice", "captures", "photos pictures alike", "large huge size", "folders tidy"][index] }
-    var about: String { ["Broom looks in Downloads for installers, unpacked zip files and things you haven't changed for a long time.", "Broom compares your files, also what's inside them, to find exact copies. With many files this can take some minutes.", "Broom looks for screenshots in your own folders.", "Broom makes a tiny version of each photo and compares them. It can be wrong, so look closely before you choose.", "Broom looks for your files over 100 MB.", "Broom looks for folders with nothing in them."][index] }
+    var name: String { ["Downloads", "Duplicate files", "Screenshots", "Similar photos", "Big files", "Empty folders", "Videos", "Photos", "Documents", "Music and other files"][index] }
+    var short: String { ["Old files", "One always stays", "Oldest first", "Almost the same", "You choose the size", "Just tidying", "", "", "", ""][index] }
+    var sign: String { ["arrow.down.to.line", "doc.on.doc", "camera.viewfinder", "photo", "doc", "folder", "film", "photo", "doc.text", "music.note"][index] }
+    var index: Int { (Self.allCases + Self.kinds).firstIndex(of: self)! }
+    var words: String { ["installer dmg zip old", "copies same twice", "captures", "photos pictures alike", "large huge size", "folders tidy", "", "", "", ""][index] }
+    var about: String { ["Broom looks in Downloads for installers, unpacked zip files and things you haven't changed for a long time.", "Broom compares your files, also what's inside them, to find exact copies. With many files this can take some minutes.", "Broom looks for screenshots in your own folders.", "Broom makes a tiny version of each photo and compares them. It can be wrong, so look closely before you choose.", "Broom looks for your files over 100 MB.", "Broom looks for folders with nothing in them.", "", "", "", ""][index] }
 }
 
 struct Finding: Identifiable { let id = UUID(); var app = "", sign = "info.circle"; let title: String, note: String; var button = "", level: Int? = nil, go: () -> Void = {} }
@@ -37,7 +39,7 @@ struct Spot: Identifiable { let sign: String, name: String, about: String, words
     @Published var allowing = false; @Published var asking = false; @Published var full: Bool?; @Published var manage: Bool? // what macOS has to allow, after the user agreed
     @Published var page = Page.home { didSet { if page != oldValue { find = "" } } }
     @Published var ask: Ask? { didSet { if ask != nil && undo == nil && page != .list { said = "" } } } // a new question: the old line goes, unless it has a button or tells about a list
-    @Published var said = ""
+    @Published var said = "" { didSet { undo = nil } } // Undo belongs to one message and goes with it
     @Published var find = ""
     @Published var look = 0 // goes up when the colours or letters change
     @Published var wantsFind = 0
@@ -53,7 +55,7 @@ struct Spot: Identifiable { let sign: String, name: String, about: String, words
     @Published var slices: [Slice] = []
     @Published var apps: [AppItem] = []; @Published var sizes: [String: Int64] = [:]; @Published var uses: [String: Use] = [:]; @Published var seals: [String: (seal: Apps.Seal, note: String)] = [:]; @Published var sort = "Name"; @Published var appFind = ""; @Published var readingApps = false
     @Published var running: [Use] = []; @Published var system: Int64 = 0; @Published var battery: Battery?; @Published var heat = (text: "Normal", level: 0)
-    @Published var starters: [Starter]?; @Published var undo: Starter?
+    @Published var starters: [Starter]?; @Published var undo: (() -> Void)?
     @Published var safe: [Sure]?; @Published var added: [Sure]?; @Published var cameras: [Sure]?; @Published var weak: [Sure]?; @Published var wifi: [Sure]?; @Published var trackers: [Sure]?; @Published var newest = "" { didSet { down = newest != "check"; if C.house { guardian = ["weak": .weak, "wifi": .wifi, "extensions": .extensions, "uses": .camera][newest] } } }; @Published var at: Guard?; @Published var down = false; /* down: the page goes to the newest list */ @Published var bad: [Choice]?; @Published var scanned = Prefs.get("virus scan"); @Published var scanner = Virus.scanner != nil
     @Published var one: Sure?; @Published var unread = 0; @Published var toWeek = false // one: what came out for the last single file
     @Published var newer: [Newer]?; @Published var past: [Past] = []
@@ -104,10 +106,12 @@ struct Spot: Identifiable { let sign: String, name: String, about: String, words
     func say(_ t: String) { said = t; if t != "" { NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested, userInfo: [.announcement: t, .priority: NSAccessibilityPriorityLevel.medium.rawValue]) } }
     func go(_ p: Page) {
         guard agreed else { return }; if page == .check && busy != "" && p != .check { stop() }
-        said = ""; undo = nil; defer { withAnimation(C.ease(0.18)) { page = p } } // the page comes last, so it starts with what was just read
+        said = ""; defer { withAnimation(C.ease(0.18)) { page = p } } // the page comes last, so it starts with what was just read
         switch p { case .startup: readStartup(); case .health: readHealth(); case .history: past = History.all(); case .notices: Notices.markRead(); unread = 0; case .apps: if apps.isEmpty { readApps() } else { readUses() }; case .home: now(); default: break }
     }
-    func back() { if ask != nil { ask = nil; return }; if find != "" { find = ""; return }; if C.house { if page == .check && busy != "" { stop() } else if page != .home { go(page == .list && tool == nil ? .apps : page.up) }; return }; switch page { case .check where busy != "": stop(); case .files, .list, .use: go(.storage); case .about: go(.settings); case .updates: go(.apps); case .check, .problem, .browsers: go(.home); default: break } }
+    private var left: Bool { page == .list && tool == nil } // what a removed app left behind belongs to Apps
+    var tab: Page { left ? .apps : page.tab }; var up: Page { left ? .apps : page.up }
+    func back() { if ask != nil { ask = nil; return }; if find != "" { find = ""; return }; if C.house { if page == .check && busy != "" { stop() } else if page != .home { go(up) }; return }; switch page { case .check where busy != "": stop(); case .files, .list, .use: go(tab); case .about: go(.settings); case .updates: go(.apps); case .check, .problem, .browsers: go(.home); default: break } }
     func refresh() {
         guard busy == "" else { return }
         switch page { case .apps: apps = []; readApps(); case .startup: readStartup(); case .health: readHealth(); case .storage: askScan(); case .list: if let t = tool { run(t) }; case .use: askUse(); case .updates: askUpdates(); case .safety: askSafety(); case .notices: askLook(); default: now() }
@@ -119,16 +123,23 @@ struct Spot: Identifiable { let sign: String, name: String, about: String, words
 
     // ---- longer work: one thing at a time, with a percentage and a Stop button
 
-    private func free() -> Bool { if busy != "" { say("Broom is still busy: \(busy.lowercased())."); return false }; return true }
-    private func work<T>(_ name: String, _ what: @escaping (Tell) throws -> T, _ done: @escaping (T) -> Void) {
+    private var doing: String { busy.prefix(1).lowercased() + busy.dropFirst() }
+    var stops: Bool { busy != "Getting ClamAV" && !busy.hasPrefix("Updating ") } // Homebrew isn't stopped halfway through an installation
+    private func free() -> Bool { if busy != "" { say("Broom is still busy: \(doing)."); return false }; return true }
+    private func work<T>(_ name: String, _ what: @escaping (Tell) throws -> T, stopped: (() -> Void)? = nil, _ done: @escaping (T) -> Void) {
         guard free() else { return }
         busy = name; percent = 0; said = ""; let began = Date(), least = !C.house || !C.moves ? 0 : name == "Cleaning" ? 1.8 : guarded != nil ? 0.9 : 0, t = Tell { [weak self] p in MainActor.assumeIsolated { self?.percent = p } }; tell = t
         DispatchQueue.global(qos: .userInitiated).async {
             let r = Result { let v = try what(t); if least > 0 { Thread.sleep(forTimeInterval: max(0, least - Date().timeIntervalSince(began))) }; return v } // in House, long enough to see where Broom works
-            DispatchQueue.main.async { self.busy = ""; self.tell = nil; self.at = nil; self.visiting = nil; self.cleaning = []; switch r { case .success(let v): done(v); self.finished(name, began); case .failure: self.part = nil; if self.page == .check { self.page = .home }; self.say("Stopped. Nothing was changed.") } }
+            DispatchQueue.main.async { self.busy = ""; self.tell = nil; self.at = nil; self.visiting = nil; self.cleaning = []; switch r { case .success(let v): done(v); self.finished(name, began); case .failure: self.halted(); if let s = stopped { s() } else { self.say("Stopped. Nothing was changed.") } } }
         }
     }
     func stop() { tell?.cancel() }
+    // Nothing half done stays on the page after Stop: no part that's still being looked at, and no empty list that looks like a result.
+    private func halted() {
+        part = nil; parts = parts.filter { $0.value.state != "busy" }
+        if page == .check { page = .home } else if page == .list && listTitle == "" || page == .use && slices.isEmpty { page = .storage }
+    }
     // Something long is done while another window is in front. Without macOS' yes for notifications, the icon in the Dock jumps once.
     private func finished(_ name: String, _ began: Date) {
         guard busy == "", !NSApp.isActive, Date().timeIntervalSince(began) > 4, Prefs.on("tell", true) else { return }
@@ -148,7 +159,7 @@ struct Spot: Identifiable { let sign: String, name: String, about: String, words
     // ---- the health check
 
     func askCheck(then: Page? = nil) {
-        if busy != "" { say("Broom is still busy: \(busy.lowercased())."); return }
+        if busy != "" { say("Broom is still busy: \(doing)."); return }
         ask = Ask(title: "Start a health check?", text: "Broom looks at:\n•  RAM and processor use\n•  \(hasBattery ? "battery health, " : "")power mode and heat\n•  apps that start by themselves\n•  free space, and the size of temporary files, crash reports and caches\n\nIt only looks. Nothing is changed, and nothing leaves the Mac.", yes: "Start check") { self.check(then) }
     }
 
@@ -169,7 +180,7 @@ struct Spot: Identifiable { let sign: String, name: String, about: String, words
             DispatchQueue.main.async { self.visiting = .startup }; start(.start); f.starters = Startup.all(); found(.start, "\(f.starters.filter(\.on).count) on", 0, at); try t(50)
             DispatchQueue.main.async { self.visiting = .health }; start(.heat); let h = Probe.heat(); found(.heat, h.text, h.level, at); try t(65)
             start(.battery); f.battery = Probe.battery(); found(.battery, f.battery.map { "\($0.health)% health" } ?? (Probe.lowPower ? "Low Power Mode" : "Normal"), Probe.batteryLevel(f.battery), at); try t(80)
-            DispatchQueue.main.async { self.visiting = .storage }; start(.junk); let inner = Tell(); f.junk = try Clean.scan(known.isEmpty ? Apps.all() : known, inner); try t(98); let j = f.junk.reduce(0) { $0 + $1.bytes }; found(.junk, j > 0 ? Say.size(j) : "Clean", self.lot(j) ? 1 : 0, at); try t(100); return f
+            DispatchQueue.main.async { self.visiting = .storage }; start(.junk); f.junk = try Clean.scan(known.isEmpty ? Apps.all() : known, t.part(80, 98)); let j = f.junk.reduce(0) { $0 + $1.bytes }; found(.junk, j > 0 ? Say.size(j) : "Clean", self.lot(j) ? 1 : 0, at); try t(100); return f
         }
     }
     private func gotHealth(_ f: Found) {
@@ -202,21 +213,21 @@ struct Spot: Identifiable { let sign: String, name: String, about: String, words
             for u in running.filter({ $0.lock == "" && $0.cpu < 25 }).prefix(3) { l.append(closer(u, Say.ram(u.memory) + " of RAM", nil)) }
             if busyApps.isEmpty { l.append(Finding(sign: "cpu", title: "The processor is fine", note: "No app is holding it up. Short jumps are normal, such as when an app opens")) }
             let d = Probe.daysOn(); if d >= 30 { l.append(Finding(sign: "arrow.clockwise", title: "It hasn't been restarted for \(d) days", note: "A restart clears out what piled up. macOS updates need one too", level: 1)) }
-            if diskLevel > 0 { l.append(Finding(sign: "internaldrive", title: "Storage is nearly full", note: "macOS needs some free space to stay fast", button: "Clean up", level: diskLevel) { self.go(.storage) }) }
+            if diskLevel > 0 { l.append(Finding(sign: "internaldrive", title: diskLevel == 2 ? "Storage is nearly full" : "Storage is getting full", note: "macOS needs some free space to stay fast", button: "Clean up", level: diskLevel) { self.go(.storage) }) }
             if Probe.lowPower { l.append(Finding(sign: "bolt", title: "Low Power Mode is on", note: "Quieter and longer battery, but apps run a bit slower", button: "Change") { self.settings("com.apple.Battery-Settings.extension") }) }
-            l.append(Finding(sign: "power", title: "\(starters?.filter(\.on).count ?? 0) helpers start by themselves", note: "They use some RAM all day. Turn off the ones you don't need", button: "Change") { self.go(.startup) })
+            l.append(Finding(sign: "power", title: Say.count(starters?.filter(\.on).count ?? 0, "helper starts by itself", "helpers start by themselves"), note: "They use some RAM all day. Turn off what you don't need", button: "Change") { self.go(.startup) })
         case .heat:
             l.append(Finding(sign: "flame", title: heat.level == 0 ? (heat.text == "Normal" ? "The heat is normal" : "It's a bit warm, but fine") : "It's hot, so macOS slows it down", note: heat.level == 0 ? "A Mac that gets too hot slows itself down to cool off. That isn't happening now" : "Give it a few minutes, and close the busy apps below", level: heat.level > 0 ? heat.level : nil))
             for u in running.filter({ $0.cpu >= 15 && $0.lock != "This app" }).sorted(by: { $0.cpu > $1.cpu }).prefix(3) { l.append(closer(u, "\(Int(u.cpu))% of the processor", 1)) }
-            l.append(Finding(sign: "bolt", title: Probe.lowPower ? "Low Power Mode is on" : "Low Power Mode is off", note: "Less heat and noise, but apps run a bit slower", button: "Change") { self.settings("com.apple.Battery-Settings.extension") })
+            l.append(Finding(sign: "bolt", title: Probe.lowPower ? "Low Power Mode is on" : "Low Power Mode is off", note: Probe.lowPower ? "Less heat and noise, but apps run a bit slower" : "Turn it on for less heat and noise. Apps then run a bit slower", button: "Change") { self.settings("com.apple.Battery-Settings.extension") })
             l.append(Finding(sign: "wind", title: "Give it air", note: hasBattery ? "Use it on a table, not on a bed or a blanket. Keep it out of the sun" : "Leave some space around it, and keep dust out of the openings"))
         default:
             if let b = battery {
                 let v = Probe.batteryLevel(b); l.append(Finding(sign: "battery.75percent", title: "It holds \(b.health)% of what it held when new", note: v == 0 ? "That's fine. Apple calls 80% or more good" : "Under 80%, so it runs empty sooner. Apple or a repair shop can replace it", level: v > 0 ? v : nil))
-                l.append(Finding(sign: "arrow.triangle.2.circlepath", title: "\(b.cycles) charge cycles", note: "Most MacBooks are made for 1000"))
+                l.append(Finding(sign: "arrow.triangle.2.circlepath", title: Say.count(b.cycles, "charge cycle", "charge cycles"), note: "Most MacBooks are made for 1000"))
                 l.append(Finding(sign: b.plugged ? "powerplug" : "battery.50percent", title: "\(b.charge)% charged", note: b.charging ? "Charging now" : b.plugged ? "Plugged in, not charging" : "On battery"))
             } else { l.append(Finding(sign: "powerplug", title: "This Mac has no battery", note: "It always runs on mains power")) }
-            l.append(Finding(sign: "bolt", title: Probe.lowPower ? "Low Power Mode is on" : "Low Power Mode is off", note: "It saves energy, but apps run a bit slower", button: "Change") { self.settings("com.apple.Battery-Settings.extension") })
+            l.append(Finding(sign: "bolt", title: Probe.lowPower ? "Low Power Mode is on" : "Low Power Mode is off", note: Probe.lowPower ? "It saves energy, but apps run a bit slower" : "Turn it on to save energy. Apps then run a bit slower", button: "Change") { self.settings("com.apple.Battery-Settings.extension") })
         }
         return l.sorted { ($0.level ?? 0) > ($1.level ?? 0) }
     }
@@ -242,8 +253,8 @@ struct Spot: Identifiable { let sign: String, name: String, about: String, words
         case .storage: let b = (junk ?? []).reduce(0) { $0 + $1.bytes }; return (diskLevel > 0 || lot(b), b > 0 ? "\(Say.size(b)) of old files" : "\(Say.size(Probe.disk().free)) free")
         case .startup: let n = loose.count, on = (starters ?? []).filter(\.on).count; return (n > 0, starters == nil ? "" : n > 0 ? "\(n) to look at" : on == 0 ? "Nothing extra" : "\(on) at login")
         case .apps: let n = newer?.count ?? 0, bad = seals.values.filter { $0.seal == .suspicious }.count; return (n + bad > 0, bad > 0 ? "\(bad) suspicious" : n > 0 ? "\(Say.count(n, "update", "updates"))" : Say.count(apps.count, "app", "apps"))
-        case .health: let b = Probe.batteryLevel(battery), worst = max(ramLevel, heat.level, b, checkedNow ? parts.filter { [.slow, .heat, .battery].contains($0.key) }.map { $0.value.state == "good" ? 0 : 1 }.max() ?? 0 : 0); return (worst > 0, worst == 0 ? "RAM \(Int(ram))%" : ramLevel > 0 ? "RAM is getting full" : heat.level > 0 ? "It's hot" : b > 0 ? "The battery is weak" : "Needs a look")
-        case .safety: let n = odds.count, bad = bad?.count ?? 0; return (n + bad > 0, bad > 0 ? Say.count(bad, "dangerous file", "dangerous files") : n > 0 ? "\(n) to look at" : safe != nil ? "Nothing odd found" : Weekly.safety.when == 0 ? "Not checked yet" : "Checked \(Say.date(Date(timeIntervalSince1970: Weekly.safety.when)))") }
+        case .health: let b = Probe.batteryLevel(battery), worst = max(ramLevel, heat.level, b, checkedNow && worries.contains { [.slow, .heat, .battery].contains($0) } ? 1 : 0), odd = worries.filter { [.slow, .heat, .battery].contains($0) }; return (worst > 0, worst == 0 ? "RAM \(Int(ram))%" : ramLevel > 0 ? "RAM nearly full" : heat.level > 0 ? "It's hot" : b > 0 ? "The battery is weak" : odd.count == 1 ? "\(odd[0].name(!hasBattery)) needs a look" : "\(odd.count) things need a look")
+        case .safety: let n = odds.count, bad = bad?.count ?? 0; return (n + bad > 0, bad > 0 ? Say.count(bad, "dangerous file", "dangerous files") : n > 0 ? "\(n) to look at" : safe != nil ? "Nothing odd" : Weekly.safety.when == 0 ? "Not checked yet" : "Checked \(Say.date(Date(timeIntervalSince1970: Weekly.safety.when)))") }
     }
     func enter(_ r: Room, keep: Bool = false) { guardian = nil; if !keep { chosen = nil }; go(r.page) }
     // What's still there of each kind while Broom cleans: it goes through them in this order.
@@ -251,14 +262,14 @@ struct Spot: Identifiable { let sign: String, name: String, about: String, words
     var dustLeft: Double { Double((junk ?? []).filter { j in !cleaning.contains { $0.id == j.id } }.reduce(0) { $0 + $1.bytes }) + kindsLeft.reduce(0, +) }
     func openStorage() { if junk == nil { askScan() }; go(.storage) }
     private func scan(_ then: @escaping () -> Void = {}) { guard free() else { return }; defer { if !C.house || page != .home { page = .storage } }; cleaned = nil; let known = apps; work("Scanning", { try Clean.scan(known.isEmpty ? Apps.all() : known, $0) }) { self.gotJunk($0); then() } }
-    private func gotJunk(_ j: [Junk]) { junk = j; junkTime = Say.time(Date()); ticked = []; if C.house { tickSafe() } }
+    private func gotJunk(_ j: [Junk]) { junk = j; junkTime = Say.time(Date()); tickSafe() }
     func tickSafe() { ticked = Set((junk ?? []).filter { !$0.blocked }.map(\.id)) }
     func askClean() {
         let l = (junk ?? []).filter { ticked.contains($0.id) }; if let b = l.first(where: \.blocked) { say("Close \(b.name.replacingOccurrences(of: " cache", with: "")) first."); return }; guard !l.isEmpty else { return }
         ask = Ask(title: "Clean \(Say.size(l.reduce(0) { $0 + $1.bytes }))?", text: l.map { "•  \($0.name), \(Say.size($0.bytes)). \($0.effect)" }.joined(separator: "\n") + "\n\nThese files are deleted right away and don't go to the Trash. Your own files aren't touched.", yes: "Clean") {
             guard self.free() else { return }; self.cleaned = nil; self.cleaning = l; self.work("Cleaning", { Clean.clean(l, $0) }) { r in self.cleaned = r.bytes
-                let names = l.map(\.name).joined(separator: ", "); History.add("Cleaned \(Say.size(r.bytes))", names, "broom"); Weekly.cleaning.done(); self.past = History.all(); self.now(); let known = self.apps
-                self.work("Scanning again", { try Clean.scan(known, $0) }) { self.gotJunk($0); self.say("Cleaned \(Say.size(r.bytes))." + (r.left > 0 ? " \(Say.count(r.left, "file was", "files were")) in use or new, and stayed." : "")) }
+                let names = l.map(\.name).joined(separator: ", "); History.add("Cleaned \(Say.size(r.bytes))", names, "broom"); Weekly.cleaning.done(); self.past = History.all(); self.now(); let known = self.apps, words = "Cleaned \(Say.size(r.bytes))." + (r.left > 0 ? " \(Say.count(r.left, "file was", "files were")) in use or new, and stayed." : "")
+                self.work("Scanning again", { try Clean.scan(known.isEmpty ? Apps.all() : known, $0) }, stopped: { self.junk = nil; self.ticked = []; self.say(words) }) { self.gotJunk($0); self.say(words) } // stopped: the old list is wrong now, the cleaning isn't
             }
         }
     }
@@ -270,7 +281,7 @@ struct Spot: Identifiable { let sign: String, name: String, about: String, words
     func run(_ t: Tool, size: Int64? = nil) {
         if let s = size { bigSize = s; if t == .big, tool == .big, !list.isEmpty || closed > 0 || listTitle != "" { return } } // the list already holds everything over 100 MB
         guard free() else { return }; defer { page = .list }; tool = t; list = []; picked = []; listTitle = ""; listNote = ""; closed = 0
-        work("Looking for \(t.name.lowercased())", { try Self.look(t, $0) }) { r in self.list = r.0; self.closed = r.1; self.listTitle = t.name; self.boxes[t] = r }
+        work("Looking for \(t.name.lowercased())", { try Self.look(t, $0) }) { r in self.list = r.0; self.closed = r.1; self.listTitle = t.name; if Tool.allCases.contains(t) { self.boxes[t] = r } }
     }
     // In House every tool is a box in the Storage room. One that was opened keeps what's in it.
     func openBox(_ t: Tool) { guard let b = boxes[t] else { askTool(t); return }; guard free() else { return }; said = ""; tool = t; list = b.list; closed = b.closed; picked = []; listTitle = t.name; page = .list }
@@ -285,7 +296,7 @@ struct Spot: Identifiable { let sign: String, name: String, about: String, words
         }
     }
     nonisolated private static func look(_ t: Tool, _ tell: Tell) throws -> ([Choice], Int) {
-        let x = Files(tell: tell); let l: [Choice]; switch t { case .downloads: l = try x.inDownloads(); case .copies: l = try x.copies(); case .shots: l = try x.shots(); case .similar: l = try x.similar(); case .big: l = try x.big(100_000_000); case .empty: l = try x.hollows() }; return (x.mark(l), x.closed)
+        let x = Files(tell: tell); let l: [Choice]; switch t { case .downloads: l = try x.inDownloads(); case .copies: l = try x.copies(); case .shots: l = try x.shots(); case .similar: l = try x.similar(); case .big: l = try x.big(100_000_000); case .empty: l = try x.hollows(); default: l = try x.kind(t.index - 5) }; return (x.mark(l), x.closed)
     }
     var shown: [Choice] { tool == .big ? list.filter { $0.bytes >= bigSize } : list }
     var pickedBytes: Int64 { shown.reduce(0) { $0 + (picked.contains($1.id) ? $1.bytes : 0) } }
@@ -296,13 +307,18 @@ struct Spot: Identifiable { let sign: String, name: String, about: String, words
         picked.insert(c.id)
     }
 
+    // The same file can be in more than one box. What went, went from all of them, also with its folder.
+    private func forget(_ gone: [String]) { for (t, b) in boxes { boxes[t] = (Self.still(b.list, gone, t), b.closed) } }
+    static func still(_ l: [Choice], _ gone: [String], _ t: Tool?) -> [Choice] {
+        let l = l.filter { c in !gone.contains { c.path == $0 || c.path.hasPrefix($0 + "/") } }; guard t == .copies || t == .similar else { return l }
+        let sets = Dictionary(grouping: l, by: \.keep); return l.filter { (sets[$0.keep]?.count ?? 0) > 1 } // nothing left to compare it with
+    }
+
     func askTrash() {
         let want = shown.filter { picked.contains($0.id) }; guard !want.isEmpty else { return }; let cloud = want.contains { FileManager.default.isUbiquitousItem(at: URL(fileURLWithPath: $0.path)) }, all = list
-        ask = Ask(title: "Move \(Say.count(want.count, "item", "items")) to the Trash?", text: "\(want.prefix(6).map { "•  " + $0.name }.joined(separator: "\n"))\(want.count > 6 ? "\n•  and \(want.count - 6) more" : "")\n\n\(pickedBytes > 0 ? Say.size(pickedBytes) + " in all. " : "")You can put them back from the Trash. The space is free after you empty it." + (cloud ? "\n\nSome of these are in iCloud, so they also leave your other devices." : ""), yes: "Move to Trash") {
+        ask = Ask(title: "Move \(Say.count(want.count, "item", "items")) to the Trash?", text: "\(want.prefix(6).map { "•  " + $0.name }.joined(separator: "\n"))\(want.count > 6 ? "\n•  and \(want.count - 6) more" : "")\n\n\(pickedBytes > 0 ? Say.size(pickedBytes) + " in all. " : "")You can put \(want.count == 1 ? "it" : "them") back from the Trash.\(pickedBytes > 0 ? " The space is free after you empty it." : "")" + (cloud ? want.count == 1 ? "\n\nIt's in iCloud, so it also leaves your other devices." : "\n\nSome of these are in iCloud, so they also leave your other devices." : ""), yes: "Move to Trash") {
             self.work("Moving to the Trash", { t -> (gone: [Choice], stayed: [Choice], changed: Int) in let ok = Files.ready(all, Set(want.map(\.id))), r = Files.trash(ok, t); return (r.gone, r.stayed, want.count - ok.count) }) { r in
-                let ids = Set(r.gone.map(\.id)), bytes = r.gone.reduce(0) { $0 + $1.bytes }; self.list.removeAll { ids.contains($0.id) }; self.picked = []
-                let sets = Dictionary(grouping: self.list, by: \.keep); if self.tool == .copies || self.tool == .similar { self.list.removeAll { (sets[$0.keep]?.count ?? 0) < 2 } } // nothing left to compare it with
-                if let t = self.tool { self.boxes[t] = (self.list, self.closed) }
+                let bytes = r.gone.reduce(0) { $0 + $1.bytes }, gone = r.gone.map(\.path); self.list = Self.still(self.list, gone, self.tool); self.picked = []; self.forget(gone); if !r.gone.isEmpty { self.slices = Files.less(self.slices, r.gone) }
                 if !r.gone.isEmpty { History.add("\(Say.count(r.gone.count, "item", "items")) to the Trash\(bytes > 0 ? ", " + Say.size(bytes) : "")", r.gone.prefix(20).map(\.name).joined(separator: ", ") + (r.gone.count > 20 ? " and more" : "")) }
                 self.say("\(Say.count(r.gone.count, "item", "items")) moved to the Trash." + (r.changed > 0 ? " \(Say.count(r.changed, "item", "items")) changed meanwhile and stayed." : "") + (r.stayed.isEmpty ? "" : " macOS didn't let go of \(r.stayed.count)."))
             }
@@ -312,10 +328,10 @@ struct Spot: Identifiable { let sign: String, name: String, about: String, words
     func askUse() {
         guard may(Allow.disk(), { self.askUse() }) else { return }
         ask = Ask(title: "Work out what's using the storage?", text: "Broom adds up the sizes of your files in Documents, Downloads, Desktop, Pictures, Music and Movies, and of your apps.\n\nIt only looks at names and sizes. Nothing is changed. macOS may ask if Broom may open your folders.", yes: "Work it out") {
-            guard self.free() else { return }; defer { self.page = .use }; self.slices = []; self.closed = 0; let known = self.apps, sizes = self.sizes
+            guard self.free() else { return }; defer { self.page = C.house ? .use : .storage }; self.slices = []; self.closed = 0; let known = self.apps, sizes = self.sizes
             self.work("Adding up", { t -> ([Slice], Int) in
-                let inner = Tell { p in try? t(p * 0.7) }; var bytes: Int64 = 0; for (i, a) in known.enumerated() { try t(100 * Double(i) / Double(max(1, known.count))); bytes += sizes[a.path] ?? folderSize(a.path) }
-                let d = Probe.disk(); try t(-1); let f = Files(tell: inner); return (try f.use(appBytes: bytes, usedBytes: d.total - d.free), f.closed)
+                let first = t.part(0, 30), f = Files(tell: t.part(30, 100)); var bytes: Int64 = 0; for (i, a) in known.enumerated() { try first(100 * Double(i) / Double(max(1, known.count))); bytes += sizes[a.path] ?? folderSize(a.path) }
+                let d = Probe.disk(); return (try f.use(appBytes: bytes, usedBytes: d.total - d.free), f.closed)
             }) { self.slices = $0.0; self.closed = $0.1 }
         }
     }
@@ -375,8 +391,8 @@ struct Spot: Identifiable { let sign: String, name: String, about: String, words
     func keepLoose() { kept.formUnion(loose.map(\.label)); Prefs.set("startup kept", kept.sorted().joined(separator: "|")); say("They stay on. You can turn them off here any time.") }
     func turnAll(_ l: [Starter], _ on: Bool) {
         aside({ l.filter { Startup.turn($0, on: on) } }) { done in
-            let ok = Set(done.map(\.label)); self.starters = self.starters?.map { var x = $0; if ok.contains(x.label) { x.on = on }; return x }; self.nap = on ? [] : done; self.undo = nil
-            self.say((on ? "\(Say.count(done.count, "helper starts", "helpers start")) by itself again" : "\(Say.count(done.count, "helper", "helpers")) turned off") + ". It counts from your next login." + (done.count < l.count ? " macOS didn't allow the rest." : "")); if !done.isEmpty { History.add("\(Say.count(done.count, "helper", "helpers")) turned \(on ? "on" : "off")", done.map(\.name).joined(separator: ", "), "power") }
+            let ok = Set(done.map(\.label)); self.starters = self.starters?.map { var x = $0; if ok.contains(x.label) { x.on = on }; return x }; self.nap = on ? [] : done
+            self.say((on ? "\(Say.count(done.count, "helper starts", "helpers start")) by itself again" : "\(Say.count(done.count, "helper", "helpers")) turned off") + ". It counts from your next login." + (done.count < l.count ? " macOS didn't allow the rest." : "")); if !done.isEmpty { History.add("\(Say.count(done.count, "helper", "helpers")) turned \(on ? "on" : "off")", done.map(\.name).joined(separator: ", "), "power"); if !on { self.undo = { self.turnAll(done, true) } } }
         }
     }
     func readStartup() { aside(Startup.all) { self.starters = $0 } }
@@ -384,23 +400,20 @@ struct Spot: Identifiable { let sign: String, name: String, about: String, words
         aside({ Startup.turn(s, on: on) }) { ok in
             guard ok else { self.say("macOS didn't allow it."); self.readStartup(); return }
             self.starters = self.starters?.map { var x = $0; if x.label == s.label { x.on = on }; return x } // two files can share one label
-            var was = s; was.on = !on; self.say("\(s.name) \(on ? "starts by itself again" : "won't start by itself any more"). It counts from your next login."); self.undo = undoing ? nil : was; History.add("\(s.name) turned \(on ? "on" : "off")", "Startup", "power")
+            if on { self.nap.removeAll { $0.label == s.label } }; self.say("\(s.name) \(on ? "starts by itself again" : "won't start by itself any more"). It counts from your next login."); if !undoing { self.undo = { self.turn(s, !on, undoing: true) } }; History.add("\(s.name) turned \(on ? "on" : "off")", "Startup", "power")
         }
     }
 
     // ---- safety
 
     func askSafety(_ title: String = "Start a safety check?") {
-        if C.house { askGuards(title); return }
-        ask = Ask(title: title, text: "Broom looks at:\n•  the protection that's built into macOS\n•  what starts by itself\n•  internet settings that viruses like to change\n\nIt only looks. Nothing is changed, and nothing leaves the Mac.", yes: "Start check") {
-            guard self.free() else { return }; self.page = .safety; self.work("Checking the safety", Safe.check) { l in self.safe = l; self.newest = "check"; Weekly.safety.done(); let n = l.filter { ($0.level ?? 0) > 0 }.count; self.say(n == 0 ? "Broom found nothing to worry about." : "\(Say.count(n, "thing needs", "things need")) a look.") }
-        }
+        askGuards(title)
     }
-    // The five short checks after each other, for the board in House. The virus scan takes long and needs ClamAV, so it stays on its own.
+    // The five short checks after each other, for Safety in both styles. The virus scan takes long and needs ClamAV, so it stays on its own.
     private func askGuards(_ title: String) {
         guard may(Allow.disk(), { self.askGuards(title) }) else { return }
         ask = Ask(title: title, text: "Broom looks at:\n•  macOS' protection and what starts by itself\n•  your browser extensions\n•  who may use the camera and the microphone\n•  your Wi-Fi\n•  old apps and missing updates\n\n" + online + "It only looks. Nothing is changed, and your files stay on the Mac.", yes: "Start check") {
-            guard self.free() else { return }; self.page = .safety; self.guardian = nil; let look = self.guardLook(); self.work("Checking the safety", look) { self.gotGuards() }
+            guard self.free() else { return }; self.page = .safety; self.guardian = nil; self.trackers = nil; let look = self.guardLook(); self.work("Checking the safety", look) { self.gotGuards() }
         }
     }
     private var online: String { Updates.brew == nil ? "" : "For the updates, Homebrew gets its public list from the internet. " }
@@ -509,7 +522,7 @@ struct Spot: Identifiable { let sign: String, name: String, about: String, words
     func askBad(_ c: Choice) {
         ask = Ask(title: "Move \(c.name) to the Trash?", text: "The scanner calls it \(c.note). A scanner can be wrong, so think about where you got the file.\n\nIt's in \(Place.short((c.path as NSString).deletingLastPathComponent)). Empty the Trash afterwards, and don't open the file.", yes: "Move to Trash") {
             self.work("Moving to the Trash", { t in !Files.trash(Files.ready([c], [c.id]), t).gone.isEmpty }) { ok in
-                if ok { self.bad?.removeAll { $0.id == c.id }; History.add("\(c.name) to the Trash", c.note, "ladybug") }; self.say(ok ? "\(c.name) is in the Trash. Empty it to be rid of it." : "It wasn't moved. It changed, or macOS didn't let go of it.")
+                if ok { self.bad?.removeAll { $0.id == c.id }; self.forget([c.path]); History.add("\(c.name) to the Trash", c.note, "ladybug") }; self.say(ok ? "\(c.name) is in the Trash. Empty it to be rid of it." : "It wasn't moved. It changed, or macOS didn't let go of it.")
             }
         }
     }
@@ -547,7 +560,9 @@ struct Spot: Identifiable { let sign: String, name: String, about: String, words
     func remind() {
         guard agreed, !allowing, !reminded, ask == nil, busy == "", page == .home else { return }; reminded = true
         if Weekly.cleaning.due {
-            ask = Ask(title: "Time for the weekly cleaning", text: "Broom looks for old temporary files, crash reports and browser caches.\n\nIt only looks. Nothing is removed before you say yes.", yes: "Scan now") { self.scan { self.tickSafe(); self.askClean() } }
+            ask = Ask(title: "Time for the weekly cleaning", text: "Broom looks for old temporary files, crash reports and browser caches.\n\nIt only looks. Nothing is removed before you say yes.", yes: "Scan now") { self.scan {
+                self.tickSafe(); if !self.ticked.isEmpty { self.askClean() } else if self.junk?.isEmpty == false { self.say("Close your browsers and other apps first, then scan again.") } else { Weekly.cleaning.done(); self.say("There's nothing to clean this week.") }
+            } }
         } else if Weekly.safety.due { askSafety("Time for the weekly safety check") }
     }
 
@@ -555,7 +570,7 @@ struct Spot: Identifiable { let sign: String, name: String, about: String, words
 
     func askUpdates() {
         guard Updates.brew != nil else { return }
-        ask = Ask(title: "Look for newer versions?", text: "Broom asks Homebrew, which you have on this Mac. Homebrew goes online for its public list. Nothing is updated yet.", yes: "Look") { self.work("Asking Homebrew", { t in try t(10); return Updates.look() }) { r in self.newer = r; if r == nil { self.say("Homebrew didn't answer. Check the internet connection.") } } }
+        ask = Ask(title: "Look for newer versions?", text: "Broom asks Homebrew, which you have on this Mac. Homebrew goes online for its public list. Nothing is updated yet.", yes: "Look") { self.work("Asking Homebrew", { t in try t(10); return try Updates.look(t) }) { r in self.newer = r; if r == nil { self.say("Homebrew didn't answer. Check the internet connection.") } } }
     }
     func askUpdate(_ n: Newer) {
         guard may(Allow.manage() != false, { self.askUpdate(n) }) else { return }

@@ -23,12 +23,12 @@ try {
 
     Use-Tab 'TabSettings'
     if (Test-Front) {
-        $was = Test-On 'TellSwitch'; Click-At (Find-Name 'If another window is in front'); Test-That 'click on the row turns the switch' ((Test-On 'TellSwitch') -ne $was)
+        (Find-Id 'TellSwitch').SetFocus(); Start-Sleep -Milliseconds 500; $was = Test-On 'TellSwitch'; Click-At (Find-Name 'If another window is in front'); Test-That 'click on the row turns the switch' ((Test-On 'TellSwitch') -ne $was)
         Click-At (Find-Id 'TellSwitch'); Test-That 'click left of the switch turns it once, not twice' ((Test-On 'TellSwitch') -eq $was)
         Use-Tab 'TabStorage'; Click-At (Find-Name 'Old and forgotten files'); $q = Read-Id 'SheetTitle'; Test-That "click on a Storage row opens its notice ($q)" ($q -eq 'Look through Downloads?')
         $n = Find-Id 'SheetNo'; if ($n) { Push-Button $n }
         Use-Tab 'TabSettings'; Push-Button (Find-Name 'About Broom' | ForEach-Object { $root.FindFirst($TS::Descendants, (New-Object Windows.Automation.AndCondition ((New-Object Windows.Automation.PropertyCondition ($A::NameProperty, 'About Broom')), (New-Object Windows.Automation.PropertyCondition ($A::ControlTypeProperty, [Windows.Automation.ControlType]::Button)))) ) })
-        Test-That "About opened" ([bool](Find-Name 'Broom 2.4')); Save-View 'v-about'
+        Test-That "About opened" ([bool](Find-Name 'Broom 2.5')); Save-View 'v-about'
         if (Test-Front) { [Windows.Forms.SendKeys]::SendWait('%{LEFT}'); Start-Sleep -Milliseconds 400; Test-That 'Alt+Left goes back to Settings' (Test-Tab 'TabSettings') } else { 'not in front: Alt+Left not tested' }
     } else { 'not in front: clicks not tested' }
 

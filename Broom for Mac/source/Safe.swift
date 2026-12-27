@@ -18,8 +18,8 @@ enum Overview {
     // "last" is the day of the last safety check, "check" says if there was one since Broom was opened.
     static func of(dangerous: Int, all: [Sure], check: Bool, last: String, scan: Scan, clam: Bool, done: [Next]) -> (level: Int?, title: String, note: String, next: Next) {
         var seen = Set<String>(); let odd = all.filter { ($0.level ?? 0) > 0 && seen.insert($0.title + "|" + $0.note).inserted }.compactMap(\.level), soFar = "Nothing to worry about so far"
-        if dangerous > 0 { return (2, Say.count(dangerous, "file looks dangerous", "files look dangerous"), "Next: don't open what the scan found. It's listed further down", .none) }
-        if let worst = odd.max() { return (worst, Say.count(odd.count, "thing needs a look", "things need a look"), "Next: read the coloured lines further down", .none) }
+        if dangerous > 0 { return (2, Say.count(dangerous, "file looks dangerous", "files look dangerous"), "Next: don't open what the scan found. It's listed below", .none) }
+        if let worst = odd.max() { return (worst, Say.count(odd.count, "thing needs a look", "things need a look"), "Next: start with the cards below", .none) }
         if scan == .found { return (1, "The last virus scan found something", "Next: scan again to see if it's still there", .scan) }
         if !check { return (nil, last == "" ? "Not checked yet" : "Last checked on \(last)", "Next: start the safety check. It only looks", .check) }
         if scan != .fine { return (0, soFar, !clam ? "Next: get ClamAV, a free scanner, to look for viruses" : scan == .old ? "Next: scan for viruses again. The last scan is over a month old" : "Next: scan for viruses", .scan) }

@@ -31,6 +31,7 @@ foreach ($look in 'dark', 'light') {
     New-Made "$made\Temp\new file.txt" 3 0          # too new to be cleaned
     New-Made "$made\Downloads\old setup.exe" 5242880 400; New-Made "$made\Downloads\holiday plan.pdf" 734003 200; New-Made "$made\Documents\holiday plan copy.pdf" 734003 100
     New-Made "$made\Documents\big video.mp4" 125829120 50; New-Item -ItemType Directory -Force "$made\Documents\empty one" | Out-Null
+    New-Made "$made\Documents\broken photo.jpg" 409600 60
     New-Made "$made\Local\CrashDumps\app.dmp" 2097152 3
     foreach ($browser in 'Microsoft\Edge', 'BraveSoftware\Brave-Browser') {
         $profile1 = "$made\Local\$browser\User Data\Default"

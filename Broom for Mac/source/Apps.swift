@@ -144,7 +144,24 @@ enum Allow {
 
 // ---- what starts by itself
 
-struct Starter: Identifiable, Hashable { let label: String, name: String, company: String, file: String, program: String, icon: String; var on: Bool, lock: String; var id: String { file } }
+struct Starter: Identifiable, Hashable { let label: String, name: String, company: String, file: String, program: String, icon: String; var on: Bool, lock: String; var id: String { file }
+    // What an unknown name is for, in a few words, and its group on the page Startup. The same list is in Broom for Windows (Health.cs).
+    var does: String { known?.does ?? "" }
+    var bunch: Int { known?.bunch ?? Self.bunches.count - 1 }
+    private var known: (words: [String], does: String, bunch: Int)? { let n = (name + " " + label).lowercased(); return Self.known.first { $0.words.contains(where: n.contains) } }
+    private static let known: [(words: [String], does: String, bunch: Int)] = [
+        (["steamclean"], "Tidies up after Steam, the games shop", 1), (["safeq"], "Sends print jobs to office or school printers", 4),
+        (["update", "keystone"], "Looks for updates", 2),
+        (["creative cloud", "ccxprocess", "adobe desktop service", "com.adobe."], "Part of Adobe's apps", 5),
+        (["onedrive", "dropbox", "google drive", "googledrive", "netdisk"], "Keeps cloud files up to date", 3),
+        (["teams", "zoom", "slack", "discord", "whatsapp", "telegram"], "Opens the app so messages and calls come in", 0),
+        (["steam", "epic games", "epicgames"], "Opens a games shop", 1)]
+    static let bunches: [(name: String, note: String)] = [ // the first two can be off without a loss
+        ("Open chat apps", "Off: messages wait until you open the app"), ("Open games shops", "Off: they open when you want to play"),
+        ("Look for updates", "Off: these apps may stay old, and that's less safe"), ("Keep cloud files up to date", "Off: files don't sync until you open the app"),
+        ("Print at school or the office", "Off: that printer may not get your pages"), ("Belong to Adobe's apps", "Off: some extras of Adobe's apps may be missing"),
+        ("Other helpers", "Broom doesn't know what these are for. Keep on what you need")]
+}
 
 enum Startup {
     private static var domain: String { "gui/\(getuid())" }
@@ -163,10 +180,10 @@ enum Startup {
         for dir in [Place.library + "/LaunchAgents"] + Place.sharedAgents {
             for e in (try? Item.inside(dir)) ?? [] where e.ext == "plist" && !e.folder {
                 guard let p = NSDictionary(contentsOfFile: e.path), let label = p["Label"] as? String, !l.contains(where: { $0.label == label }) else { continue } // macOS turns both off by this name
-                let starts = p["RunAtLoad"] as? Bool ?? false || p["KeepAlive"] != nil || p["StartInterval"] != nil || p["StartCalendarInterval"] != nil; if !starts { continue } // only runs when something asks for it
+                let starts = p["RunAtLoad"] as? Bool ?? false || p["KeepAlive"] as? Bool ?? (p["KeepAlive"] != nil) || p["StartInterval"] != nil || p["StartCalendarInterval"] != nil; if !starts { continue } // only runs when something asks for it
                 let program = p["Program"] as? String ?? (p["ProgramArguments"] as? [String])?.first ?? "", app = Probe.owner(program), isApp = app.hasSuffix(".app"); var name = isApp ? String((app as NSString).lastPathComponent.dropLast(4)) : "", icon = isApp ? app : ""
                 if !isApp, let id = (p["AssociatedBundleIdentifiers"] as? [String])?.first ?? p["AssociatedBundleIdentifiers"] as? String, let u = NSWorkspace.shared.urlForApplication(withBundleIdentifier: id) { name = String(u.lastPathComponent.dropLast(4)); icon = u.path }
-                if name == "" { name = label.split(separator: ".").last.map(String.init) ?? label; if name.count < 4 || ["agent", "helper", "daemon", "plist", "service"].contains(name.lowercased()) { name = label } }
+                if name == "" { name = label.split(separator: ".").last.map(String.init) ?? label; if name.count < 4 || ["agent", "helper", "daemon", "plist", "service"].contains(name.lowercased()) { let l = label.split(separator: ".").map(String.init); name = l.count > 2 ? l.dropFirst().joined(separator: " ") : label } }
                 var lock = Keep.why(name: name, id: label, running: true); if let j = Job.allCases.first(where: { $0.label == label }) { name = "Broom"; lock = j == .daily ? "its daily look, see Settings" : "its RAM notes, see Health" }; if lock == "" && dir.hasSuffix("LaunchDaemons") { lock = "starts for everyone, only an administrator can change it" }
                 l.append(Starter(label: label, name: name, company: Probe.partOfSystem(program) ? "" : Apps.company(isApp ? app : program), file: e.path, program: program, icon: icon, on: !(off.contains(label) || p["Disabled"] as? Bool == true), lock: lock))
             }
@@ -204,6 +221,6 @@ enum Updates {
         return casks.compactMap { c in guard let n = c["name"] as? String, let v = c["current_version"] as? String else { return nil }; return Newer(id: n, have: (c["installed_versions"] as? [String])?.last ?? c["installed_versions"] as? String ?? "?", new: v) }
     }
     static func getScanner() -> String { guard let b = brew else { return "" }; return tool(b, ["install", "clamav"], seconds: 1800, errors: true).text }
-    static func look() -> [Newer]? { guard let b = brew else { return nil }; tool(b, ["update", "--quiet"], seconds: 180); return parse(tool(b, ["outdated", "--cask", "--json=v2"], seconds: 120).text) }
+    static func look(_ t: Tell = Tell()) throws -> [Newer]? { guard let b = brew else { return nil }; _ = try tool(b, ["update", "--quiet"], t) { _ in }; let l = parse(tool(b, ["outdated", "--cask", "--json=v2"], seconds: 120).text); try t(-1); return l }
     static func update(_ n: Newer) -> (ok: Bool, text: String) { guard let b = brew, n.id.range(of: #"^[a-z0-9@._+/-]+$"#, options: .regularExpression) != nil, !n.id.hasPrefix("-") else { return (false, "") }; return tool(b, ["upgrade", "--cask", n.id], seconds: 1800, errors: true) }
 }
